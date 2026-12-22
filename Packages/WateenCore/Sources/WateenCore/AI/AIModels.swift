@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// One model from an OpenAI-compatible `GET {base}/models` list (OpenRouter
 /// adds names, pricing and input types).
