@@ -21,7 +21,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: swift test --package-path Packages/WateenCore
+      - name: Test
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/WateenCore 2>&1 | tee log.txt || {
+            echo "::error title=What failed::$(grep -E 'error:|Fatal|Executed' log.txt | cut -c1-260 | sort -u | head -30 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
 
   app:
     name: Build the app (unsigned)
