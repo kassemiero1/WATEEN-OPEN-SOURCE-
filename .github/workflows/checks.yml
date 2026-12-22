@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      # Also here: reading a zipped export needs Apple's own library.
+      - run: swift test --package-path Packages/WateenCore
       - run: brew install xcodegen && xcodegen generate
       - name: Build
         run: |

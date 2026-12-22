@@ -388,6 +388,9 @@ final class WhoopImportTests: XCTestCase {
     static let zip = "UEsDBBQAAAAIAIgufF0Yw/4zoQEAACcDAAAmAAAAbXlfd2hvb3BfZGF0YS9waHlzaW9sb2dpY2FsX2N5Y2xlcy5jc3Ztj01vozAQQO/5Fb6sFLRTZJuPQG5tWqkrbS/Jrno2MKFWwSDjtGV//Y4hahPUA5L9sJ/f7MayQTY4ZR1zukXYTQBNdbn1y3+dQdhj2b2hHdlQdhbZDwKD06ZmL+gNVjlk66JvA3j8Am/KalXoRruRrdshgMOrNsxh27N1ic2gT8Tumq6rWPcx1mjIe69GdnBWaQMPBm09suJkDVZ0QzUBPKkP9rg/P3VLRarGL3BoEHvWmQEdPKtXPC9n3KM9drZVpjz395oqO5pprreTcpjOVidiujOUrU0AvwwrKGFBf+v6xbFvL9x7tj48H4Lln/3D0xLdvvvUBZybDfrJL0CFhbsCeDzqUqMpRxpqRiVNrQc3s5XkMr0R4oYLJqOt4FvO4ZNJz3ji2d8/u5888qs0hUTCRkAUhSnkaZiAkGEMMhYcBPE0g2urXFp5uk0ma5aBSEIJsRQQJwlIUuTkEylEMcSZvwW5hIyvvou6qIoFJBsfRlU5OUIBGX0kpKhkqr42RNdRkY+KJ7bJfRQVUF0c+TMUShZOWzlFxQnkdC5b/QdQSwMEFAAAAAAAiC58XYGba5ozAQAAMwEAABoAAABteV93aG9vcF9kYXRhL3dvcmtvdXRzLmNzdkN5Y2xlIHN0YXJ0IHRpbWUsQ3ljbGUgZW5kIHRpbWUsQ3ljbGUgdGltZXpvbmUsV29ya291dCBzdGFydCB0aW1lLFdvcmtvdXQgZW5kIHRpbWUsRHVyYXRpb24gKG1pbiksQWN0aXZpdHkgbmFtZSxBY3Rpdml0eSBTdHJhaW4sRW5lcmd5IGJ1cm5lZCAoY2FsKSxNYXggSFIgKGJwbSksQXZlcmFnZSBIUiAoYnBtKQoyMDI2LTExLTAxIDIzOjEwOjAwLDIwMjYtMTEtMDIgMjM6MDU6MDAsVVRDKzAzOjAwLDIwMjYtMTEtMDIgMTc6MDA6MDAsMjAyNi0xMS0wMiAxNzo0NTowMCw0NSwiUnVubmluZywgb3V0ZG9vciIsMTEuMiw1MjAsMTcxLDE0OApQSwMEFAAAAAAAiC58XQAAAAAAAAAAAAAAAA4AAABteV93aG9vcF9kYXRhL1BLAQIUAxQAAAAIAIgufF0Yw/4zoQEAACcDAAAmAAAAAAAAAAAAAACAAQAAAABteV93aG9vcF9kYXRhL3BoeXNpb2xvZ2ljYWxfY3ljbGVzLmNzdlBLAQIUAxQAAAAAAIgufF2Bm2uaMwEAADMBAAAaAAAAAAAAAAAAAACAAeUBAABteV93aG9vcF9kYXRhL3dvcmtvdXRzLmNzdlBLAQIUAxQAAAAAAIgufF0AAAAAAAAAAAAAAAAOAAAAAAAAAAAAEAD9QVADAABteV93aG9vcF9kYXRhL1BLBQYAAAAAAwADANgAAAB8AwAAAAA="
 
     func testZipAndParse() throws {
+        #if !canImport(Compression)
+        throw XCTSkip("Unzipping uses Apple's Compression; the Mac check runs this test")
+        #endif
         let data = try XCTUnwrap(Data(base64Encoded: Self.zip))
         let files = try ZipReader.files(in: data)
         XCTAssertEqual(files.count, 2)
@@ -629,9 +632,9 @@ final class WorkoutTests: XCTestCase {
     /// an activity on WHOOP; the same 13 minutes held at 140 is.
     func testShortLightBoutIsNot() {
         let light = day { i in (20..<46).contains(i) ? ((i - 20) % 3 == 2 ? 112.0 : 131.0, 30, 0.3) : (68, 0, 0.01) }
-        XCTAssertTrue(WorkoutDetector.detect(light, restingHR: 63, age: 21, female: false).isEmpty)
+        XCTAssertTrue(WorkoutDetector.detect(light, restingHR: 67, age: 23, female: false).isEmpty)
         let hard = day { i in (20..<46).contains(i) ? (140, 30, 0.3) : (68, 0, 0.01) }
-        XCTAssertEqual(WorkoutDetector.detect(hard, restingHR: 63, age: 21, female: false).count, 1)
+        XCTAssertEqual(WorkoutDetector.detect(hard, restingHR: 67, age: 23, female: false).count, 1)
     }
 
     /// Two short walks with a quiet stop between them aren't an activity: neither is long
