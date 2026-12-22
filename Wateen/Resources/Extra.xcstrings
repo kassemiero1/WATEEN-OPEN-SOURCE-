@@ -1,0 +1,496 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "Band alerts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنبيهات السوار"
+          }
+        }
+      }
+    },
+    "One buzz": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هزة وحدة"
+          }
+        }
+      }
+    },
+    "Two buzzes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هزتين"
+          }
+        }
+      }
+    },
+    "Three buzzes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ثلاث هزات"
+          }
+        }
+      }
+    },
+    "Long buzz": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هزة طويلة"
+          }
+        }
+      }
+    },
+    "Wind-down": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وقت التهدئة"
+          }
+        }
+      }
+    },
+    "High stress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توتر عالي"
+          }
+        }
+      }
+    },
+    "Strain target reached": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصلت هدف المجهود"
+          }
+        }
+      }
+    },
+    "Workout detected": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم رصد تمرين"
+          }
+        }
+      }
+    },
+    "Low band battery": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطارية السوار منخفضة"
+          }
+        }
+      }
+    },
+    "30 minutes before bed, from your sleep goal and wake time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قبل النوم بـ30 دقيقة، حسب هدف نومك ووقت صحيانك."
+          }
+        }
+      }
+    },
+    "When stress stays high for 10 minutes while you're still. At most once every 2 hours.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا بقي توترك عالي 10 دقايق وأنت جالس. مرة وحدة كل ساعتين بالأكثر."
+          }
+        }
+      }
+    },
+    "Once a day, when today's strain reaches your target.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرة باليوم، لما يوصل مجهودك اليوم للهدف."
+          }
+        }
+      }
+    },
+    "When Wateen finds a workout in your heart rate.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لما يلقى وتين تمرين في نبضك."
+          }
+        }
+      }
+    },
+    "When the band drops to 20%. Again only after it's charged.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لما تنزل بطارية السوار لـ20%. وما يتكرر إلا بعد ما تشحنه."
+          }
+        }
+      }
+    },
+    "Your band buzzes for Wateen's own alerts. Each one has its own pattern, so you know which it is without looking.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سوارك يهتز لتنبيهات وتين. كل تنبيه له هزته الخاصة، فتعرفه بدون ما تشوف الجوال."
+          }
+        }
+      }
+    },
+    "Quiet while you sleep: nothing buzzes between bedtime and your wake time. Wateen has to be connected to the band, so leave it in the background.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هادي وقت نومك: ما يهتز شي بين وقت النوم ووقت الصحيان. لازم وتين يكون متصل بالسوار، فخله شغال بالخلفية."
+          }
+        }
+      }
+    },
+    "Benchmark mode": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضع المقارنة"
+          }
+        }
+      }
+    },
+    "Buzz during benchmark mode": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهزات في وضع المقارنة"
+          }
+        }
+      }
+    },
+    "Benchmark mode keeps Wateen from writing to the band. This lets buzzes through, and nothing else. Night data and the Whoop app aren't touched.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضع المقارنة يمنع وتين من إرسال أي أمر للسوار. هذا الخيار يسمح بالهزات بس، ولا شي غيرها. بيانات الليل وتطبيق Whoop ما يتأثرون."
+          }
+        }
+      }
+    },
+    "Double-tap": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النقر مرتين"
+          }
+        }
+      }
+    },
+    "Try a pattern": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرّب نمط"
+          }
+        }
+      }
+    },
+    "Recent buzzes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر الهزات"
+          }
+        }
+      }
+    },
+    "Not sent": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير مرسلة"
+          }
+        }
+      }
+    },
+    "Pattern": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النمط"
+          }
+        }
+      }
+    },
+    "Test": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجربة"
+          }
+        }
+      }
+    },
+    "Buzzing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يهتز…"
+          }
+        }
+      }
+    },
+    "Double-tap to stop": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقر مرتين للإيقاف"
+          }
+        }
+      }
+    },
+    "Teach Wateen your band's double-tap. Then a double-tap stops a buzz and a ringing iPhone alarm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "علّم وتين على نقرتين سوارك. بعدها النقر مرتين يوقف الهزة ومنبه الآيفون إذا كان يرن."
+          }
+        }
+      }
+    },
+    "Learned. A double-tap stops a buzz and a ringing iPhone alarm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التعلم. النقر مرتين يوقف الهزة ومنبه الآيفون إذا كان يرن."
+          }
+        }
+      }
+    },
+    "The band is buzzing. Keep still, don't tap.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السوار يهتز. خلك ثابت ولا تنقر."
+          }
+        }
+      }
+    },
+    "Now double-tap the band, 3 times.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحين انقر على السوار نقرتين، 3 مرات."
+          }
+        }
+      }
+    },
+    "Learn double-tap": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم النقر مرتين"
+          }
+        }
+      }
+    },
+    "Learn again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعلّم من جديد"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Last double-tap: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر نقرتين: %@"
+          }
+        }
+      }
+    },
+    "What the band sent": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وش أرسل السوار"
+          }
+        }
+      }
+    },
+    "Effect numbers (0 to 251, up to 8). Wateen sends stop after 5 seconds.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرقام التأثير (من 0 إلى 251، لين 8 أرقام). وتين يرسل إيقاف بعد 5 ثواني."
+          }
+        }
+      }
+    },
+    "Repeats: %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التكرار: %lld"
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شغّل"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف"
+          }
+        }
+      }
+    },
+    "Played.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التشغيل."
+          }
+        }
+      }
+    },
+    "Those numbers aren't valid.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هالأرقام غير صالحة."
+          }
+        }
+      }
+    },
+    "Sent to the band.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإرسال للسوار."
+          }
+        }
+      }
+    },
+    "Benchmark mode is on, so Wateen sends nothing to the band. Turn on \"Buzz during benchmark mode\" below.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضع المقارنة شغّال، فوتين ما يرسل شي للسوار. شغّل \"الهزات في وضع المقارنة\" تحت."
+          }
+        }
+      }
+    },
+    "Learned. Double-tap now stops the band's buzz and a ringing iPhone alarm (event %@).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التعلم. الحين النقر مرتين يوقف هزة السوار ومنبه الآيفون إذا كان يرن (الحدث %@)."
+          }
+        }
+      }
+    },
+    "The band sent nothing while you tapped. It may only report taps during its own alarm. Try again after a band alarm test, or keep the Stop button.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السوار ما أرسل شي وأنت تنقر. يمكن ما يبلّغ عن النقر إلا وقت منبهه. جرّب مرة ثانية بعد تجربة منبه السوار، أو استخدم زر الإيقاف."
+          }
+        }
+      }
+    },
+    "No event showed up only while tapping, so nothing was saved. Try again, tapping firmly 3 times.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما ظهر أي حدث وقت النقر بس، فما انحفظ شي. جرّب مرة ثانية وانقر بقوة 3 مرات."
+          }
+        }
+      }
+    },
+    "Body: heart rate and HRV": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجسم: النبض وتقلّب النبض"
+          }
+        }
+      }
+    }
+  }
+}

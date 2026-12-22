@@ -1,0 +1,106 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "CFBundleDisplayName": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وتين"
+          }
+        }
+      }
+    },
+    "NSHealthShareUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ وتين وزنك وطولك لحساب احتياجك من السعرات، وخطواتك والمسافة والطاقة النشطة لصفحة الإجهاد."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحفظ وتين الماء والكافيين والوجبات التي تسجّلها في Apple Health."
+          }
+        }
+      }
+    },
+    "NSAlarmKitUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يضبط وتين منبّه الاستيقاظ ليرنّ حتى في الوضع الصامت."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم وتين الكاميرا لمسح باركود الأطعمة وتصوير الوجبات ليقدّرها ذكاؤك الاصطناعي."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتيح لك وتين اختيار صورة وجبة ليقدّرها ذكاؤك الاصطناعي."
+          }
+        }
+      }
+    },
+    "NSBluetoothAlwaysUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتصل وتين بسوار Whoop عبر البلوتوث لقراءة نبضك ونومك ونشاطك."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم وتين الميكروفون فقط وأنت تستخدم زر المايك، ليحوّل كلامك للمدرب أو في يومياتك إلى نص."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحوّل وتين كلامك للمدرب أو في يومياتك إلى نص."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسجّل وتين مسارك فقط أثناء تمرين تبدأه مع تشغيل تتبّع المسار."
+          }
+        }
+      }
+    }
+  }
+}

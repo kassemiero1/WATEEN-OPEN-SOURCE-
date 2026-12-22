@@ -1,0 +1,27 @@
+name: Something is wrong
+description: A crash, a wrong screen or a wrong number
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please don't post health data**, backups, exports, serial numbers or keys. Demo mode screenshots are fine."
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to see it }
+  - type: input
+    id: setup
+    attributes: { label: iPhone, iOS version and commit, placeholder: "iPhone 15, iOS 18.2, abc1234" }
+  - type: dropdown
+    id: language
+    attributes: { label: App language, options: [English, Arabic, Both] }
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Before you send
+      options:
+        - label: There's no personal health data or private key here
+          required: true

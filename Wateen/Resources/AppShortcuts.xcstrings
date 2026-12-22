@@ -1,0 +1,96 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Log water in ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل موية في ${applicationName}"
+          }
+        }
+      }
+    },
+    "Add water to ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف موية في ${applicationName}"
+          }
+        }
+      }
+    },
+    "Log coffee in ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل قهوة في ${applicationName}"
+          }
+        }
+      }
+    },
+    "Log caffeine in ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل كافيين في ${applicationName}"
+          }
+        }
+      }
+    },
+    "Log a meal in ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل وجبة في ${applicationName}"
+          }
+        }
+      }
+    },
+    "What's my recovery in ${applicationName}": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كم تعافيي في ${applicationName}"
+          }
+        }
+      }
+    },
+    "${applicationName} recovery": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعافي ${applicationName}"
+          }
+        }
+      }
+    },
+    "Get my ${applicationName} summary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملخصي في ${applicationName}"
+          }
+        }
+      }
+    },
+    "${applicationName} summary for Claude": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملخص ${applicationName} لـ Claude"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

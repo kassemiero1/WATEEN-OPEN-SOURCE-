@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "filename": "badge-act-court.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "compression-type": "lossy"
+  }
+}

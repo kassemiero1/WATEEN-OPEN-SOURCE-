@@ -1,0 +1,43 @@
+name: Checks
+
+# Tests the calculations and builds the app without signing. Nothing is published.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Calculation tests
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test --package-path Packages/WateenCore
+
+  app:
+    name: Build the app (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          if ! xcodebuild -project Wateen.xcodeproj -scheme Wateen -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1; then
+            grep -E "error:" xcodebuild.log | sort -u
+            tail -20 xcodebuild.log
+            exit 1
+          fi
+          tail -3 xcodebuild.log
