@@ -1,6 +1,6 @@
 # Third-party notices
 
-The iPhone app has no third-party code packages. It uses Apple's frameworks and the material below.
+The iPhone app has no third-party code packages. It uses Apple's frameworks and the material below. The Android app uses the libraries listed under Android.
 
 ## Fonts (included)
 
@@ -9,6 +9,18 @@ The iPhone app has no third-party code packages. It uses Apple's frameworks and 
 | Figtree | 2022 The Figtree Project Authors | SIL Open Font License 1.1 (`Wateen/Resources/Fonts/OFL-Figtree.txt`) |
 | Barlow | 2017 The Barlow Project Authors | SIL Open Font License 1.1 (`Wateen/Resources/Fonts/OFL-Barlow.txt`) |
 | El Messiri | 2015 The El Messiri Project Authors | SIL Open Font License 1.1 (`Wateen/Resources/Fonts/OFL-ElMessiri.txt`) |
+
+## Android libraries (downloaded when it's built, except the Gradle wrapper)
+
+| Library | Licence |
+|---|---|
+| AndroidX: Compose, Core, Activity, Camera, Health Connect | Apache 2.0 |
+| Kotlin, kotlinx-datetime, kotlinx-serialization | Apache 2.0 |
+| ZXing core (barcodes) | Apache 2.0 |
+| Gradle wrapper (`wateen-android/gradle/wrapper`, included) | Apache 2.0 |
+| Tests only: JUnit 4 | Eclipse Public License 1.0 |
+| Tests only: Robolectric | MIT |
+| Tests only: Roborazzi | Apache 2.0 |
 
 ## whoop-formulas (formula shape and numbers used)
 
@@ -58,4 +70,4 @@ Food lookups use [Open Food Facts](https://world.openfoodfacts.org), whose datab
 
 ## Trademarks
 
-WHOOP is a trademark of WHOOP, Inc. Apple, iPhone and Apple Health are trademarks of Apple Inc. Claude, ChatGPT, Gemini and OpenRouter belong to their owners. None of them is connected with this project.
+WHOOP is a trademark of WHOOP, Inc. Apple, iPhone and Apple Health are trademarks of Apple Inc. Android and Health Connect are trademarks of Google LLC. Claude, ChatGPT, Gemini and OpenRouter belong to their owners. None of them is connected with this project.

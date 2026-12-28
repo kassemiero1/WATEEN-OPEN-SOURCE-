@@ -119,21 +119,54 @@ struct PullLogo: View {
     }
 
     private func logo(ring: CGFloat, turn: Double, mark: CGFloat) -> some View {
-        let d = HomePull.M.logoSize
-        return ZStack {
+        DrawnMark(size: HomePull.M.logoSize, ring: ring, turn: turn, mark: mark)
+    }
+}
+
+/// The logo, partly drawn.
+struct DrawnMark: View {
+    let size: CGFloat
+    let ring: CGFloat
+    let turn: Double
+    let mark: CGFloat
+
+    var body: some View {
+        ZStack {
             Circle()
                 .trim(from: 0, to: ring)
                 .stroke(HomePull.M.grey, style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
                 .rotationEffect(.degrees(-90 + turn * 360))
             WateenMark()
                 .trim(from: 0, to: mark)
-                .stroke(HomePull.M.grey, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                .frame(width: d * 0.6, height: d * 0.6)
-                .offset(x: d * 0.01, y: d * 0.03)
+                .stroke(HomePull.M.grey, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                .frame(width: size * 0.6, height: size * 0.6)
+                .offset(x: size * 0.01, y: size * 0.03)
         }
-        .frame(width: d, height: d)
+        .frame(width: size, height: size)
         // The logo is a letter, not a direction: never mirror it in Arabic.
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// The logo turning and writing itself while Home works today out.
+struct TurningMark: View {
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                DrawnMark(size: size, ring: 0.8, turn: 0.15, mark: 1)
+            } else {
+                TimelineView(.animation) { ctx in
+                    let t = ctx.date.timeIntervalSinceReferenceDate
+                    DrawnMark(size: size, ring: 0.8, turn: t.truncatingRemainder(dividingBy: 1.1) / 1.1,
+                              mark: CGFloat(t.truncatingRemainder(dividingBy: 1.4) / 1.4))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Updating"))
     }
 }
 

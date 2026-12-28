@@ -8,14 +8,10 @@ struct StrainPlanSheet: View {
     @State private var minutes = 45.0
     @State private var zone = 2
 
-    private var female: Bool { (UserDefaults.standard.string(forKey: SettingsKey.sex) ?? "") == Sex.woman.rawValue }
-
     var body: some View {
-        let trimp = insights.strain?.trimp ?? 0
-        let now = StrainPlanner.strain(trimp: trimp)
-        let after = StrainPlanner.projected(currentTrimp: trimp, minutes: minutes, zone: zone,
-                                            restingHR: insights.baseline.effortRestingHR ?? 60,
-                                            maxHR: insights.zones?.maxHR ?? 190, female: female)
+        let load = insights.strain?.load ?? 0
+        let now = StrainScore.fromLoad(load)
+        let after = StrainPlanner.projected(currentLoad: load, minutes: minutes, zone: zone)
         let target = insights.recovery.map { StrainPlanner.target(recovery: $0.score) }
         NavigationStack {
             ScrollView {
@@ -56,7 +52,7 @@ struct StrainPlanSheet: View {
                             Text(tr(zoneHint(zone))).font(.w(.caption)).foregroundStyle(.wText2)
                         }
                     }
-                    if let target, let need = StrainPlanner.minutesToReach(target.lowerBound, currentTrimp: trimp, zone: zone, female: female) {
+                    if let target, let need = StrainPlanner.minutesToReach(target.lowerBound, currentLoad: load, zone: zone) {
                         Text(tr("To reach today's target you need about %@ in zone %lld.", Fmt.minutes(need), zone + 1))
                             .font(.w(.footnote)).foregroundStyle(.wText2)
                     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back">
+    <ImageView android:id="@+id/face" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" />
+    <FrameLayout android:id="@+id/fast" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+        <Chronometer android:id="@+id/fastLeft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end|center_vertical" android:countDown="true" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FFFFFFFF" android:textSize="12dp" android:textStyle="bold" />
+    </FrameLayout>
+</FrameLayout>

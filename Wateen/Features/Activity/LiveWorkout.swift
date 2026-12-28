@@ -12,7 +12,7 @@ final class WorkoutRecorder: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var bpm: Int?
     @Published private(set) var hr: [Double] = []
-    @Published private(set) var trimp = 0.0
+    @Published private(set) var load = 0.0
     @Published private(set) var zoneMinutes = [Double](repeating: 0, count: 5)
     @Published private(set) var kcal = 0.0
     @Published private(set) var route: [CLLocationCoordinate2D] = []
@@ -21,7 +21,6 @@ final class WorkoutRecorder: NSObject, ObservableObject, CLLocationManagerDelega
 
     let zones: HeartZones
     private let resting: Double
-    private let female: Bool
     private let age: Int
     private let burn: BurnModel
     private var timer: Timer?
@@ -33,7 +32,6 @@ final class WorkoutRecorder: NSObject, ObservableObject, CLLocationManagerDelega
         let d = UserDefaults.standard
         resting = BandInsights.shared.baseline.effortRestingHR ?? 60
         zones = ZoneSettings.zones(restingHR: resting)
-        female = (d.string(forKey: SettingsKey.sex) ?? "") == Sex.woman.rawValue
         age = SettingsKey.age
         burn = BurnProfile.model(restingHR: resting, maxHR: zones.maxHR)
         super.init()
@@ -42,7 +40,7 @@ final class WorkoutRecorder: NSObject, ObservableObject, CLLocationManagerDelega
         location.desiredAccuracy = kCLLocationAccuracyBest
     }
 
-    var strain: Double { StrainPlanner.strain(trimp: trimp) }
+    var strain: Double { StrainScore.fromLoad(load) }
     var zone: Int? { bpm.flatMap { zones.zone(for: Double($0)) } }
     var avgHR: Double? { hr.isEmpty ? nil : hr.reduce(0, +) / Double(hr.count) }
 
@@ -62,7 +60,7 @@ final class WorkoutRecorder: NSObject, ObservableObject, CLLocationManagerDelega
         bpm = BandHub.ble.liveBPM
         guard let b = bpm.map(Double.init) else { return }
         let share = max(0, min(1, (b - resting) / max(1, zones.maxHR - resting)))
-        trimp += StrainScore.trimpPerMinute(share: share, female: female) / 60
+        load += StrainScore.loadPerMinute(share: share) / 60
         if let z = zones.zone(for: b) { zoneMinutes[z] += 1 / 60 }
         kcal += (burn.bmrPerMin + burn.activePerMin(hr: b)) / 60
         tick += 1
@@ -305,6 +303,8 @@ struct WorkoutDetailView: View {
                         }
                     }
                     .chartScrub($scrubMinute)
+                    .chartXAxis { numberAxis() }
+                    .chartYAxis { numberAxis() }
                     .chartXAxisLabel(tr("minutes"))
                     .frame(height: 160)
                     .environment(\.layoutDirection, .leftToRight)
@@ -332,7 +332,7 @@ struct WorkoutDetailView: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
                 ClaimChip(kind: .estimate)
-                Text("Strain and calories are estimated from heart rate (Banister TRIMP and heart-rate reserve).")
+                Text("Strain and calories are estimated from your heart rate.")
                     .font(.w(.caption)).foregroundStyle(.wText3)
             }
         }

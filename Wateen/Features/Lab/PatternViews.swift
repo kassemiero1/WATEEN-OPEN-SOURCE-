@@ -12,7 +12,7 @@ struct PatternsSection: View {
     @State private var showNew = false
 
     private var experiments: [Experiment] {
-        (try? JSONDecoder().decode([Experiment].self, from: Data(experimentsJSON.utf8))) ?? []
+        LabPatterns.decode(experimentsJSON)
     }
 
     var body: some View {
@@ -54,24 +54,31 @@ struct PatternsSection: View {
         }
         ForEach(experiments) { e in
             ExperimentCard(experiment: e, nights: nights) {
-                experimentsJSON = encode(experiments.filter { $0.id != e.id })
+                experimentsJSON = LabPatterns.encode(experiments.filter { $0.id != e.id })
             }
         }
         }
         // On the container: modifiers on an EmptyView never run, which left
         // patterns uncomputed and the Start button dead.
-        .task(id: insights.updated) { await compute() }
+        .task(id: insights.updated) { (results, nights) = await LabPatterns.load(entries) }
         .sheet(isPresented: $showNew) {
-            NewExperimentSheet { e in experimentsJSON = encode(experiments + [e]) }
+            NewExperimentSheet { e in experimentsJSON = LabPatterns.encode(experiments + [e]) }
                 .presentationDetents([.medium, .large])
         }
     }
+}
 
-    private func encode(_ list: [Experiment]) -> String {
+/// Patterns and experiments, for the Lab's pages.
+enum LabPatterns {
+    static func decode(_ json: String) -> [Experiment] {
+        (try? JSONDecoder().decode([Experiment].self, from: Data(json.utf8))) ?? []
+    }
+    static func encode(_ list: [Experiment]) -> String {
         (try? String(decoding: JSONEncoder().encode(list), as: UTF8.self)) ?? "[]"
     }
 
-    private func compute() async {
+    /// Strongest evidence first, with the nights they came from.
+    @MainActor static func load(_ entries: [IntakeEntry]) async -> ([PatternResult], [SleepNight]) {
         let events = entries.compactMap { e -> PatternEngine.Event? in
             switch e.kind {
             case .meal: PatternEngine.Event(kind: .meal, time: e.date)
@@ -82,7 +89,7 @@ struct PatternsSection: View {
         let journal = JournalStore.shared
         let answers = journal.answersForPatterns
         let habits = journal.allHabits.map { (id: $0.id, title: $0.title) }
-        let (r, n) = await Task.detached(priority: .utility) { () -> ([PatternResult], [SleepNight]) in
+        return await Task.detached(priority: .utility) { () -> ([PatternResult], [SleepNight]) in
             let store = BandStore.shared
             let nights = store.nights()
             var days = store.days()
@@ -93,8 +100,6 @@ struct PatternsSection: View {
                 + PatternEngine.journal(nights: nights, habits: habits, answers: answers)
             return (all.sorted { $0.pValue < $1.pValue }, nights)
         }.value
-        results = r
-        nights = n
     }
 }
 
@@ -155,8 +160,8 @@ struct DotStrip: View {
         }
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 8) {
-                Label(tr("with"), systemImage: "circle.fill").foregroundStyle(Palette.ai)
-                Label(tr("without"), systemImage: "circle").foregroundStyle(.wText3)
+                HStack(spacing: 4) { Circle().fill(Palette.ai).frame(width: 10, height: 10); Text(tr("with")).foregroundStyle(Palette.ai) }
+                HStack(spacing: 4) { Circle().strokeBorder(Palette.textTertiary, lineWidth: 1.5).frame(width: 10, height: 10); Text(tr("without")).foregroundStyle(.wText3) }
             }
             .font(.w(.caption2))
             .offset(y: 14)

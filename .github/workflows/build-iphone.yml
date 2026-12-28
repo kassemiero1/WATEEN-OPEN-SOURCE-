@@ -1,0 +1,56 @@
+name: Build an iPhone file
+
+# For your own fork: Actions > Build an iPhone file > Run workflow. Makes unsigned
+# files that a sideloading tool signs with your Apple ID (docs/INSTALL.md).
+# Runs only by hand. Nothing is published; the files are attached to the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Unsigned iPhone files
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen ldid && xcodegen generate
+      - name: Build
+        run: |
+          if ! xcodebuild -project Wateen.xcodeproj -scheme Wateen -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            build > xcodebuild.log 2>&1; then
+            grep -E "error:" xcodebuild.log | sort -u
+            tail -20 xcodebuild.log
+            exit 1
+          fi
+          tail -3 xcodebuild.log
+      - name: Package
+        run: |
+          # The entitlements go in by hand, so the sideloading tool can register them when it signs.
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Wateen.app Payload/
+          APP=Payload/Wateen.app
+          ldid -SWateenWidget/WateenWidget.entitlements "$APP/PlugIns/WateenWidget.appex/WateenWidget"
+          ldid -SWateen/Wateen.entitlements "$APP/Wateen"
+          zip -qry Wateen-unsigned.ipa Payload
+
+          cp Wateen/Wateen.entitlements nohealth.entitlements
+          for KEY in $(/usr/libexec/PlistBuddy -c Print nohealth.entitlements | grep -oE 'com\.apple\.developer\.healthkit[a-z.-]*' | sort -u); do
+            /usr/libexec/PlistBuddy -c "Delete :$KEY" nohealth.entitlements
+          done
+          /usr/libexec/PlistBuddy -c "Set :WateenHealthKit false" "$APP/Info.plist"
+          ldid -Snohealth.entitlements "$APP/Wateen"
+          zip -qry Wateen-unsigned-nohealth.ipa Payload
+
+          rm -rf "$APP/PlugIns"
+          zip -qry Wateen-unsigned-nohealth-nowidget.ipa Payload
+          ls -lh *.ipa
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Wateen-unsigned-ipa
+          path: "*.ipa"
+          retention-days: 14

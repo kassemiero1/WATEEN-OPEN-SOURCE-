@@ -84,19 +84,21 @@ enum DayHistory {
         }
         let whoopWorkouts = (store.savedImport()?.workouts ?? []).filter { $0.start >= span.start && $0.start < end }
 
-        // Sleep: scored as Today scores an earlier night, against the four nights before it.
+        // Sleep: scored as Today scores an earlier night, against the four days before it.
         var need: NightNeed?
         var sleepScore: SleepScore?
+        var naps: [Nap] = []
         if let n = night {
             let nn = NightNeed.of(n, nights: nights, base: baseNeed, store: store, calendar: cal)
             need = nn
-            sleepScore = SleepScore(night: n, previous: Array(before.filter { !$0.isImported && !$0.lowQuality }.suffix(4)), needHours: nn.total)
+            naps = NightNeed.recentNaps(before: n, nights: nights, store: store)
+            sleepScore = SleepScore(night: n, previous: Array(before.suffix(8)), needHours: nn.total, naps: naps)
         }
         let recovery = night.flatMap { n -> RecoveryScore? in
             // Sleep performance against that night's own need, as Whoop scores recovery.
             let nightNeed = need?.total ?? baseNeed
             return choice.recovery(base: RecoveryScore(night: n, baseline: baseline, sleepNeedHours: nightNeed,
-                                                       previous: Array(before.suffix(4))),
+                                                       previous: Array(before.suffix(8)), naps: naps),
                                    night: n, history: before, needHours: nightNeed)
         }
 
@@ -104,13 +106,15 @@ enum DayHistory {
         let epochs = Epoch.build(from: store.records(from: span.start, to: end))
         let beats = epochs.compactMap(\.bpm).count
         let resting = night?.effortRestHR ?? baseline.effortRestingHR ?? 60
+        // Strain counts from the usual resting HR, as WHOOP's (see StrainScore.loadPerMinute).
+        let usual = baseline.effortRestingHR ?? resting
         let zones = ZoneSettings.zones(restingHR: (baseline.effortRestingHR ?? resting).rounded(), age: age)
         let strain: StrainScore? = beats >= 20
-            ? choice.strain(base: StrainScore(epochs: epochs, restingHR: resting, age: age, female: female, zones: zones),
+            ? choice.strain(base: StrainScore(epochs: epochs, restingHR: usual, age: age, female: female, zones: zones),
                             epochs: epochs, restingHR: resting, age: age, female: female) : nil
         let awake = epochs.filter { $0.start >= (night?.outOfBed ?? span.start) }
-        let workouts = beats >= 20 ? WorkoutDetector.detect(awake, restingHR: resting, age: age, female: female, zones: zones) : []
-        let burnModel = BurnProfile.model(restingHR: resting, maxHR: zones.maxHR)
+        let workouts = beats >= 20 ? WorkoutDetector.detect(awake, restingHR: resting, age: age, female: female, zones: zones, usualHR: usual) : []
+        let burnModel = BurnProfile.model(restingHR: usual, maxHR: zones.maxHR)
         if beats >= 20, let first = awake.first?.start, let last = awake.last?.start {
             ActivityLog.note(ActivityLog.entries(workouts, epochs: awake, zones: zones, model: burnModel), covering: first...last)
         }

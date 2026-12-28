@@ -1,6 +1,6 @@
 name: Checks
 
-# Tests the calculations and builds the app without signing. Nothing is published.
+# Tests the calculations, checks that both apps give the same results, and builds both. Nothing is published.
 on:
   push:
     branches: [main]
@@ -28,7 +28,7 @@ jobs:
             echo "::error title=What failed::$(grep -E 'error:|Fatal' log.txt | sed -E 's#^[^ ]*Tests/##' | cut -c1-260 | sort -u | head -30 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
 
   app:
-    name: Build the app (unsigned)
+    name: Build the iPhone app (unsigned)
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -47,3 +47,34 @@ jobs:
             exit 1
           fi
           tail -3 xcodebuild.log
+
+  parity:
+    name: Both apps calculate the same
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compare
+        run: |
+          set -o pipefail
+          wateen-android/parity/run.sh 2>&1 | tee log.txt || {
+            echo "::error title=What differs::$(grep -E '^/.*error:|^e: |different|^  [a-z]|Fatal|XCTAssert' log.txt | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-260 | sort -u | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+
+  android:
+    name: Test and build the Android app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }   # the picture tests need 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and build
+        working-directory: wateen-android
+        run: |
+          set -o pipefail
+          ./gradlew :shared:jvmTest :app:assembleDebug :app:testDebugUnitTest -Proborazzi.test.record=true --console=plain 2>&1 | tee log.txt || {
+            echo "::error title=What failed::$(grep -E -A6 '^e: |went wrong|FAILED|Exception' log.txt | cut -c1-260 | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }

@@ -10,12 +10,17 @@ import WateenCore
 
 struct TrendsView: View {
     @State var metric: TrendMetric = .recovery
-    @State private var period: Period = .week
+    /// A page's ring and the rows under it open on the month, as in WHOOP; its weekly cards on the week.
+    @State var period: Period = .week
+    /// Time in the heart rate zones or strength, which the new design shows on this same page.
+    @State var zone: ZoneTrendView.Kind? = nil
     @State private var back = 0
+    @State private var loading = false
     @State private var points: [TrendPoint] = []
     @State private var typical: ClosedRange<Double>?
     @State private var picked: TrendPick?
     @State private var listOpen = false
+    @AppStorage(NewDesign.key) private var newDesign = true
     @ObservedObject private var insights = BandInsights.shared
 
     enum Period: Int, CaseIterable, Identifiable {
@@ -49,81 +54,230 @@ struct TrendsView: View {
         let avgPoints = [.strain, .steps, .calories].contains(metric) ? points.filter { !Fmt.calendar.isDateInToday($0.day) } : points
         let avg = Stats.mean(avgPoints.map(\.value))
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                metricMenu
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        // A tapped bar shows its own day and value in place of the average.
-                        let shown = picked?.value ?? avg
-                        Text(picked.map { p in p.week ? tr("Week of %@", Fmt.format(p.day, .dateTime.month(.abbreviated).day()))
-                                                      : Fmt.format(p.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? tr("Average"))
-                            .homeCaps(12.5, color: Palette.textSecondary)
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(shown.map(number) ?? "—").font(.wNum(46, .bold)).monospacedDigit()
-                                .foregroundStyle(shown == nil ? Palette.textTertiary : Palette.textPrimary)
-                            if shown != nil, let u = unit { Text(tr(u)).font(.w(22, .medium)).foregroundStyle(.wText) }
-                        }
-                        .environment(\.layoutDirection, .leftToRight)
-                    }
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 16) {
-                        periodPicker
-                        rangeNav
-                    }
-                }
-                .padding(.top, 28).padding(.horizontal, 4)
-
-                Text(summary(avg: avg)).font(.w(17)).foregroundStyle(.wText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 30).padding(.horizontal, 8)
-
-                if typical != nil {
-                    HStack(spacing: 10) {
-                        Spacer()
-                        RoundedRectangle(cornerRadius: 2).fill(Palette.textPrimary.opacity(0.16)).frame(width: 16, height: 16)
-                        Text("Usual range").homeCaps(11.5)
-                    }
-                    .padding(.top, 24)
-                }
-
-                TrendChart(metric: metric, period: period, window: window, points: points, typical: typical, format: number, picked: $picked)
-                    .padding(.top, typical == nil ? 30 : 16)
-
-                if avgPoints.count < points.count {
-                    HStack(spacing: 10) {
-                        Image(systemName: "info").font(.w(15, .bold)).foregroundStyle(.wText2).accessibilityHidden(true)
-                        Text(tr("Average doesn't include today (%@)", Fmt.format(.now, .dateTime.month(.abbreviated).day())))
-                            .font(.w(15)).foregroundStyle(.wText2)
-                    }
-                    .padding(.top, 8).padding(.horizontal, 4)
-                }
-
-                if metric == .recovery || metric == .sleepScore || metric == .strain {
-                    TrendBreakdown(metric: metric, values: avgPoints.map(\.value)).padding(.top, 30).padding(.horizontal, 4)
-                }
-
-                LearnMoreRow(items: ReadMore.of(metric.info)).padding(.top, 34)
-
-                WhatIsCard(id: metric.info).padding(.top, 24)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    WSectionTitle(title: "More from Wateen") { EmptyView() }
-                    if points.contains(where: \.imported) {
-                        Text("Faded points are from your Whoop export.").font(.w(.caption)).foregroundStyle(.wText3)
-                    }
-                    HighlightsSection()
-                }
-                .padding(.top, 34)
-            }
+            Group { if newDesign { AnyView(newer(avgPoints, avg: avg)) } else { AnyView(earlier(avgPoints, avg: avg)) } }
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
         .whoopPage()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { Text("Trend view").homeCaps(14).accessibilityAddTraits(.isHeader) } }
         .pageCoach(.trends)
-        .task(id: "\(metric.rawValue)-\(period.rawValue)-\(back)") { picked = nil; load() }
+        .featureIntro(.tr)
+        .task(id: "\(metric.rawValue)-\(period.rawValue)-\(back)-\(zone == nil)") {
+            picked = nil
+            if zone == nil { await load() }
+        }
         .onChange(of: metric) { _, _ in back = 0 }
+    }
+
+    private func earlier(_ avgPoints: [TrendPoint], avg: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            metricMenu
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    // A tapped bar shows its own day and value in place of the average.
+                    let shown = picked?.value ?? avg
+                    Text(picked.map { p in p.week ? tr("Week of %@", Fmt.format(p.day, .dateTime.month(.abbreviated).day()))
+                                                  : Fmt.format(p.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? tr("Average"))
+                        .homeCaps(12.5, color: Palette.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(shown.map(number) ?? "—").font(.wNum(46, .bold)).monospacedDigit()
+                            .foregroundStyle(shown == nil ? Palette.textTertiary : Palette.textPrimary)
+                        if shown != nil, let u = unit { Text(tr(u)).font(.w(22, .medium)).foregroundStyle(.wText) }
+                    }
+                    .numberAndUnit(unit.map { tr($0) })
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 16) {
+                    periodPicker
+                    rangeNav
+                }
+            }
+            .padding(.top, 28).padding(.horizontal, 4)
+
+            Text(loading ? " " : summary(avg: avg)).font(.w(17)).foregroundStyle(.wText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 30).padding(.horizontal, 8)
+
+            if typical != nil {
+                HStack(spacing: 10) {
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 2).fill(Palette.textPrimary.opacity(0.16)).frame(width: 16, height: 16)
+                    Text("Usual range").homeCaps(11.5)
+                }
+                .padding(.top, 24)
+            }
+
+            TrendChart(metric: metric, period: period, window: window, points: points, typical: typical, format: number, picked: $picked)
+                .padding(.top, typical == nil ? 30 : 16)
+                .overlay { if loading { ProgressView() } }
+
+            if avgPoints.count < points.count {
+                HStack(spacing: 10) {
+                    Image(systemName: "info").font(.w(15, .bold)).foregroundStyle(.wText2).accessibilityHidden(true)
+                    Text(tr("Average doesn't include today (%@)", Fmt.format(.now, .dateTime.month(.abbreviated).day())))
+                        .font(.w(15)).foregroundStyle(.wText2)
+                }
+                .padding(.top, 8).padding(.horizontal, 4)
+            }
+
+            if metric == .recovery || metric == .sleepScore || metric == .strain {
+                TrendBreakdown(metric: metric, values: avgPoints.map(\.value)).padding(.top, 30).padding(.horizontal, 4)
+            }
+
+            LearnMoreRow(items: ReadMore.of(metric.info)).padding(.top, 34)
+
+            WhatIsCard(id: metric.info, sleep: metric.sleepInfo).padding(.top, 24)
+
+            VStack(alignment: .leading, spacing: 12) {
+                WSectionTitle(title: "More from Wateen") { EmptyView() }
+                if points.contains(where: \.imported) {
+                    Text("Faded points are from your Whoop export.").font(.w(.caption)).foregroundStyle(.wText3)
+                }
+                HighlightsSection()
+            }
+            .padding(.top, 34)
+        }
+    }
+
+    // MARK: The new design: one page for every number, zones and strength among them
+
+    private var place: TrendPlace { zone.map { .zones($0) } ?? .trend(metric) }
+
+    private func places(_ g: TrendMetric.ListGroup) -> [TrendPlace] {
+        var out = TrendMetric.allCases.filter { $0.group == g }.map { TrendPlace.trend($0) }
+        if g == .strain { out.insert(contentsOf: [.zones(.low), .zones(.high), .zones(.strength)], at: 1) }
+        return out
+    }
+
+    private func open(_ p: TrendPlace) {
+        back = 0
+        switch p {
+        case .trend(let m): metric = m; zone = nil
+        case .zones(let k):
+            zone = k
+            if period == .sixMonths { period = .month }
+        }
+    }
+
+    private func newer(_ counted: [TrendPoint], avg: Double?) -> some View {
+        let family = zone == nil ? metric.group : .strain
+        return VStack(alignment: .leading, spacing: 0) {
+            Picker(tr("Trend view"), selection: Binding(get: { family }, set: { g in if g != family { open(places(g)[0]) } })) {
+                ForEach(TrendMetric.ListGroup.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
+            }
+            .pickerStyle(.segmented).padding(.top, 12)
+            // Opens with the shown one in sight, however far along the row it is.
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(places(family), id: \.self) { p in PickChip(title: p.title, on: p == place) { open(p) }.id(p) }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .onAppear { reader.scrollTo(place, anchor: .center) }
+            }
+            .id(family)
+            .padding(.horizontal, -16).padding(.top, 10)
+            VStack(alignment: .leading, spacing: 12) {
+                if let zone {
+                    ZoneTrendView(kind: zone, part: .init(period: period == .week ? .week : .month, back: back, controls: AnyView(controls))).id(zone)
+                } else {
+                    trend(counted, avg: avg)
+                }
+            }
+            .padding(.top, 10)
+        }
+    }
+
+    /// Week, month or six months, and the dates with arrows.
+    private var controls: some View {
+        VStack(spacing: 6) {
+            Picker(tr("Period"), selection: Binding(get: { period }, set: { period = $0; back = 0 })) {
+                ForEach(Period.allCases.filter { zone == nil || $0 != .sixMonths }) { Text(tr($0.title)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            rangeNav
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var caption: String {
+        guard let p = picked else { return tr("Average") }
+        return p.week ? tr("Week of %@", Fmt.format(p.day, .dateTime.month(.abbreviated).day())) : dayTitle(p.day)
+    }
+
+    private func dayTitle(_ d: Date) -> String { Fmt.format(d, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+
+    private func figure(_ v: Double?, _ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(v.map(number) ?? "—").font(.wNum(size, .bold)).monospacedDigit()
+                .foregroundStyle(v == nil ? Palette.textTertiary : Palette.textPrimary)
+            if v != nil, let u = unit { Text(tr(u)).font(.w(size * 0.48, .medium)).foregroundStyle(.wText) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .numberAndUnit(unit.map { tr($0) })
+    }
+
+    @ViewBuilder private func trend(_ counted: [TrendPoint], avg: Double?) -> some View {
+        // An unfinished today is neither in the average nor the lowest day.
+        let high = counted.max { $0.value < $1.value }, low = counted.min { $0.value < $1.value }
+        let differ = high.map { metric.format($0.value) } != low.map { metric.format($0.value) }
+        VStack(alignment: .leading, spacing: 0) {
+            controls
+            VStack(alignment: .leading, spacing: 4) {
+                Text(caption).homeCaps(12, color: Palette.textSecondary)
+                figure(picked?.value ?? avg, 46)
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.top, 14)
+            // The highest and the lowest have tiles of their own, so a sentence that only repeats them is left out.
+            if !differ || typical != nil || [.strain, .recovery, .sleepScore].contains(metric) {
+                Text(loading ? " " : summary(avg: avg)).font(.w(15.5)).foregroundStyle(.wBody)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            }
+            if typical != nil {
+                HStack(spacing: 10) {
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 2).fill(Palette.textPrimary.opacity(0.16)).frame(width: 16, height: 16)
+                    Text("Usual range").homeCaps(11.5)
+                }
+                .padding(.top, 16)
+            }
+            TrendChart(metric: metric, period: period, window: window, points: points, typical: typical, format: number, picked: $picked, plotH: 240)
+                .padding(.top, typical == nil ? 26 : 14)
+                .overlay { if loading { ProgressView() } }
+            if counted.count < points.count {
+                HStack(spacing: 10) {
+                    Image(systemName: "info").font(.w(15, .bold)).accessibilityHidden(true)
+                    Text(tr("Average doesn't include today (%@)", Fmt.format(.now, .dateTime.month(.abbreviated).day()))).font(.w(15))
+                }
+                .foregroundStyle(.wText2).padding(.top, 8)
+            }
+            if points.contains(where: \.imported) {
+                Text("Faded points are from your Whoop export.").font(.w(.caption)).foregroundStyle(.wText3).padding(.top, 8)
+            }
+        }
+        .newCard()
+        if differ, let high, let low {
+            TilePair { extreme("Highest", high) } b: { extreme("Lowest", low) }
+        }
+        if metric == .recovery || metric == .sleepScore || metric == .strain {
+            TrendBreakdown(metric: metric, values: counted.map(\.value), small: true).newCard()
+        }
+        WhatIsCard(id: metric.info, sleep: metric.sleepInfo)
+        LearnMoreRow(items: ReadMore.of(metric.info)).padding(.top, 14)
+        HighlightsSection()
+    }
+
+    private func extreme(_ title: String, _ p: TrendPoint) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(tr(title)).font(.w(14, .semibold)).foregroundStyle(.wText2)
+            figure(p.value, 27)
+            Text(dayTitle(p.day)).font(.w(12.5)).foregroundStyle(.wText2).lineLimit(1)
+        }
+        .newCard(15)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Header controls
@@ -231,10 +385,38 @@ struct TrendsView: View {
 
     // MARK: Data
 
-    private func load() {
-        let w = window
-        points = TrendData.series(metric, days: period.rawValue, now: w.end).filter { $0.day <= w.end }
+    private func load() async {
+        let w = window, m = metric, days = period.rawValue
         typical = usualRange(before: w.start)
+        guard m.slow else {
+            points = TrendData.series(m, days: days, now: w.end).filter { $0.day <= w.end }
+            loading = false
+            return
+        }
+        points = []
+        loading = true
+        let usual = insights.baseline.lnRMSSD.map { (restingHR: insights.baseline.restingHR?.mean, lnRMSSD: $0.mean) }
+        let job = Task.detached(priority: .userInitiated) {
+            TrendData.series(m, days: days, now: w.end, ownNeed: true, usual: usual).filter { $0.day <= w.end }
+        }
+        let found = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+        guard !Task.isCancelled else { return }
+        points = lastNight(m, in: found, from: w.start, to: w.end)
+        loading = false
+    }
+
+    /// Last night exactly as the Sleep page's ring and rows show it.
+    private func lastNight(_ m: TrendMetric, in found: [TrendPoint], from: Date, to: Date) -> [TrendPoint] {
+        guard let n = insights.night, let s = SleepNumbers.score(insights) else { return found }
+        let day = Fmt.calendar.startOfDay(for: n.outOfBed)
+        let shown: Double? = switch m {
+        case .sleepScore: SleepNumbers.percent(insights).map(Double.init)
+        case .hoursNeeded: s.hours
+        case .sleepConsistency: s.regularity
+        default: nil
+        }
+        guard let shown, day >= from, day <= to else { return found }
+        return (found.filter { $0.day != day } + [TrendPoint(day: day, value: shown, imported: false)]).sorted { $0.day < $1.day }
     }
 
     /// Your usual range: the same "usual" Wateen shows elsewhere (baseline ± 1 SD).
@@ -257,23 +439,23 @@ struct TrendsView: View {
 
     private var unit: String? {
         switch metric {
-        case .recovery, .sleepScore, .efficiency: "%"
+        case .recovery, .sleepScore, .efficiency, .hoursNeeded, .sleepConsistency, .sleepStress: "%"
         case .hrv: "ms"
         case .restingHR: "bpm"
         case .respiratoryRate: "/min"
         case .calories: "kcal"
         case .skinTemp: "°"
         case .vo2max: "ml/kg/min"
-        case .sleepHours, .strain, .steps, .sleepDebt: nil
+        case .sleepHours, .strain, .steps, .sleepDebt, .timeInBed, .restorative: nil
         }
     }
 
     /// The number without its unit (the unit sits beside it in smaller type).
     private func number(_ v: Double) -> String {
         switch metric {
-        case .recovery, .sleepScore, .efficiency, .hrv, .restingHR, .vo2max: Fmt.decimal(v, 0)
+        case .recovery, .sleepScore, .efficiency, .hoursNeeded, .sleepConsistency, .sleepStress, .hrv, .restingHR, .vo2max: Fmt.decimal(v, 0)
         case .respiratoryRate, .strain: Fmt.decimal(v, 1)
-        case .sleepHours, .sleepDebt: Fmt.clock(minutes: v * 60)
+        case .sleepHours, .sleepDebt, .timeInBed, .restorative: Fmt.clock(minutes: v * 60)
         case .steps, .calories: Fmt.number(v)
         case .skinTemp: Fmt.signed(v)
         }
@@ -282,7 +464,8 @@ struct TrendsView: View {
     private func summary(avg: Double?) -> String {
         guard let avg else {
             switch metric {
-            case .recovery, .hrv, .restingHR, .respiratoryRate, .sleepHours, .sleepScore, .efficiency, .skinTemp, .sleepDebt:
+            case .recovery, .hrv, .restingHR, .respiratoryRate, .sleepHours, .sleepScore, .efficiency, .skinTemp, .sleepDebt,
+                 .hoursNeeded, .sleepConsistency, .timeInBed, .restorative, .sleepStress:
                 return tr("Wear the band to sleep so Wateen can measure your nights for this.")
             case .vo2max:
                 return tr("Wateen keeps one VO₂ max estimate a day, starting from when you updated. Wateen Age shows today's.")
@@ -311,6 +494,7 @@ struct TrendsView: View {
             guard let hi = points.max(by: { $0.value < $1.value }), let lo = points.min(by: { $0.value < $1.value }), points.count >= 2 else {
                 return tr("One day with this so far in this period.")
             }
+            if metric.format(hi.value) == metric.format(lo.value) { return tr("It was %@ on every day measured in this period.", metric.format(hi.value)) }
             return tr("Your highest was %@ on %@ and your lowest %@ on %@.", metric.format(hi.value), Fmt.format(hi.day, .dateTime.weekday(.wide).day()),
                       metric.format(lo.value), Fmt.format(lo.day, .dateTime.weekday(.wide).day()))
         }
@@ -325,7 +509,7 @@ extension TrendMetric {
         switch self {
         case .strain, .steps, .calories, .vo2max: .strain
         case .recovery, .hrv, .restingHR, .respiratoryRate, .skinTemp: .recovery
-        case .sleepScore, .sleepHours, .efficiency, .sleepDebt: .sleep
+        case .sleepScore, .sleepHours, .hoursNeeded, .sleepConsistency, .efficiency, .timeInBed, .restorative, .sleepStress, .sleepDebt: .sleep
         }
     }
 
@@ -344,11 +528,28 @@ extension TrendMetric {
         case .skinTemp: "thermometer.medium"
         case .sleepDebt: "moon.zzz"
         case .vo2max: "lungs"
+        case .hoursNeeded: "moon.zzz"
+        case .sleepConsistency: "moon.circle"
+        case .timeInBed: "bed.double"
+        case .restorative: "moon.stars"
+        case .sleepStress: "gauge.with.needle"
+        }
+    }
+
+    /// The Sleep page's own words for this, where it has them.
+    var sleepInfo: SleepInfo? {
+        switch self {
+        case .hoursNeeded: .needed
+        case .sleepConsistency: .consistency
+        case .efficiency: .efficiency
+        case .sleepStress: .stress
+        default: nil
         }
     }
 
     /// Bars for scores and totals, lines for readings.
-    var bars: Bool { [.recovery, .sleepScore, .sleepHours, .strain, .steps, .calories, .sleepDebt].contains(self) }
+    var bars: Bool { [.recovery, .sleepScore, .sleepHours, .strain, .steps, .calories, .sleepDebt,
+                       .hoursNeeded, .sleepConsistency, .timeInBed, .restorative, .sleepStress].contains(self) }
 }
 
 // MARK: - The chart: y labels on the left, grid, bars or a line, your usual range
@@ -369,6 +570,7 @@ private struct TrendChart: View {
     let format: (Double) -> String
     /// The day (or week) you tapped, WHOOP's dashed selector.
     @Binding var picked: TrendPick?
+    var plotH: CGFloat = 330
     /// Press, then slide: the day under your finger.
     @State private var scrubX: CGFloat?
 
@@ -392,7 +594,11 @@ private struct TrendChart: View {
     private func ticks(_ slots: [Slot]) -> [Double] {
         switch metric {
         case .recovery: return [0, 33, 66, 100]
-        case .sleepScore, .efficiency: return [0, 25, 50, 75, 100]
+        case .sleepScore, .efficiency, .hoursNeeded, .sleepConsistency: return [0, 25, 50, 75, 100]
+        case .sleepStress:
+            let top = slots.compactMap(\.value).max() ?? 0
+            let step: Double = top <= 10 ? 2 : top <= 25 ? 5 : top <= 50 ? 10 : 20
+            return (0...5).map { Double($0) * step }
         case .strain: return [0, 5, 10, 15, 21]
         default: break
         }
@@ -419,7 +625,7 @@ private struct TrendChart: View {
         case .recovery:
             let isToday = Fmt.calendar.isDateInToday(s[i].day) || (period == .sixMonths && back0 && i == s.count - 1)
             return isToday || v >= 67 ? Palette.recovery(score: Int(v.rounded())) : RecoveryColors.neutralBar
-        case .sleepScore, .sleepHours, .sleepDebt: return Palette.sleep
+        case .sleepScore, .sleepHours, .sleepDebt, .hoursNeeded, .sleepConsistency, .timeInBed, .restorative, .sleepStress: return Palette.sleep
         case .strain, .steps, .calories: return Palette.activity
         default: return RecoveryColors.line
         }
@@ -440,7 +646,9 @@ private struct TrendChart: View {
     var body: some View {
         let s = slots, tk = ticks(s)
         let lo = tk.first ?? 0, hi = tk.last ?? 1
-        let plotH: CGFloat = 330, axisW: CGFloat = 46
+        let axisW: CGFloat = 46
+        // Long numbers over the days would touch in the smaller chart.
+        let valueSize: CGFloat = plotH < 300 && (metric == .steps || metric == .calories) ? 12 : 14
         GeometryReader { g in
             let w = g.size.width - axisW
             let colW = w / CGFloat(max(1, s.count))
@@ -467,7 +675,7 @@ private struct TrendChart: View {
                                 .frame(width: min(36, max(3, colW * 0.42)), height: h)
                                 .position(x: cx, y: plotH - h / 2)
                             if showValues {
-                                Text(format(v)).font(.wNum(14, .semibold)).monospacedDigit().foregroundStyle(color(s, i, v))
+                                Text(format(v)).font(.wNum(valueSize, .semibold)).monospacedDigit().foregroundStyle(color(s, i, v))
                                     .fixedSize().position(x: cx, y: plotH - h - 13)
                             }
                         }
@@ -504,7 +712,7 @@ private struct TrendChart: View {
                             if !l.1.isEmpty { Text(l.1).font(.w(13, .semibold)) }
                         }
                         .foregroundStyle(Palette.textSecondary).fixedSize()
-                        .position(x: axisW + colW * (CGFloat(i) + 0.5) + (period == .week ? 0 : colW * 1.5), y: plotH + 30)
+                        .position(x: period == .week ? axisW + colW * (CGFloat(i) + 0.5) : min(axisW + colW * (CGFloat(i) + 2), g.size.width - 20), y: plotH + 30)
                     }
                 }
             }
@@ -526,7 +734,7 @@ private struct TrendChart: View {
             }
             .sensoryFeedback(.selection, trigger: picked)
         }
-        .frame(height: 330 + 56)
+        .frame(height: plotH + 56)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr(metric.title))
@@ -535,7 +743,7 @@ private struct TrendChart: View {
 
     private func tickText(_ t: Double) -> String {
         switch metric {
-        case .recovery, .sleepScore, .efficiency: Fmt.percent(t)
+        case .recovery, .sleepScore, .efficiency, .hoursNeeded, .sleepConsistency, .sleepStress: Fmt.percent(t)
         case .respiratoryRate: Fmt.decimal(t, 1)
         case .sleepHours, .sleepDebt: Fmt.decimal(t, t.rounded() == t ? 0 : 1)
         case .skinTemp: Fmt.signed(t)
@@ -550,6 +758,7 @@ private struct TrendChart: View {
 private struct TrendBreakdown: View {
     let metric: TrendMetric
     let values: [Double]
+    var small = false
 
     private var bands: [(count: Int, color: Color, title: String)] {
         if metric == .recovery {
@@ -571,7 +780,7 @@ private struct TrendBreakdown: View {
     var body: some View {
         let b = bands
         let total = max(1, b.reduce(0) { $0 + $1.count })
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: small ? 11 : 14) {
             HStack(spacing: 10) {
                 Text(tr(metric == .recovery ? "Recovery breakdown" : metric == .strain ? "Strain breakdown" : "Sleep breakdown")).homeCaps(12.5)
                 Text("(Days)").homeCaps(12.5, color: Palette.textSecondary)
@@ -591,9 +800,9 @@ private struct TrendBreakdown: View {
             ForEach(Array(b.enumerated()), id: \.offset) { _, band in
                 HStack(spacing: 16) {
                     Rectangle().fill(band.color).frame(width: 14, height: 14)
-                    Text(tr("%lldx", band.count)).font(.wNum(21, .bold)).monospacedDigit().foregroundStyle(.wText)
+                    Text(tr("%lldx", band.count)).font(.wNum(small ? 18 : 21, .bold)).monospacedDigit().foregroundStyle(.wText)
                         .frame(minWidth: 38, alignment: .leading)
-                    Text(tr(band.title).displayDigits).font(.w(19)).foregroundStyle(.wText2)
+                    Text(tr(band.title).displayDigits).font(.w(small ? 16 : 19)).foregroundStyle(.wText2)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -605,14 +814,16 @@ private struct TrendBreakdown: View {
 
 private struct WhatIsCard: View {
     let id: MetricID
+    var sleep: SleepInfo? = nil
     var body: some View {
         let info = MetricInfo.of(id)
         VStack(alignment: .leading, spacing: 16) {
-            Text(tr("What is %@?", tr(info.title))).font(.w(21, .semibold)).foregroundStyle(.wText)
+            Text(sleep.map { tr($0.title) } ?? tr("What is %@?", tr(info.title))).font(.w(21, .semibold)).foregroundStyle(.wText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(tr(info.line)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
-            Text(tr(info.science)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
+            ForEach(sleep?.paragraphs ?? [info.line, info.science], id: \.self) { p in
+                Text(tr(p)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 18).padding(.vertical, 22)
         .frame(maxWidth: .infinity, alignment: .leading)

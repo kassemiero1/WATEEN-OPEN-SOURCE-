@@ -4,6 +4,7 @@ import WateenCore
 /// Files under Application Support/band:
 ///   records-YYYYMMDD.bin  decoded per-second records (RecordCodec), append-only
 ///   raw-YYYYMMDD.bin      every received frame: u64 ms, u8 channel, u16 length, bytes
+///   oxygen-past.bin       possible blood oxygen bytes from before records kept them (OxygenLog), written once
 ///   nights.json           analysed nights, for baselines (the newest 200; older ones in nights-archive.json)
 ///   days.json             strain and recovery per day (the newest 400; older ones in days-archive.json)
 /// Hello replies and console text are never written raw (they carry the serial
@@ -72,7 +73,7 @@ final class BandStore: @unchecked Sendable {
         }
         lock.unlock()
         var out: [BandRecord] = []
-        for d in files { out += RecordCodec.decode(d).filter { $0.time >= start && $0.time <= end } }
+        for d in files { out += RecordCodec.decode(d, from: start.timeIntervalSince1970, to: end.timeIntervalSince1970) }
         return RecordCodec.merge(out)
     }
 
@@ -126,6 +127,36 @@ final class BandStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         guard !rawBuffer.isEmpty else { return }
         if append(rawBuffer, to: url("raw", .now, in: realFolder)) { rawBuffer.removeAll() }
+    }
+
+    /// One-time work on past nights. It waits until the app has opened and rests between files:
+    /// done all at once as the app opened, it made Wateen lag.
+    func catchUp() {
+        Task.detached(priority: .background) {
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            if await self.updateSkinTemps() > 0 { await MainActor.run { BandInsights.shared.refresh() } }
+            await self.keepPastOxygen()
+        }
+    }
+
+    /// Once: the possible blood oxygen bytes of past nights, out of the raw logs and into a small
+    /// file that backups carry. The logs are only read. If one can't be, it tries again next time.
+    private func keepPastOxygen() async {
+        let target = realFolder.appendingPathComponent("oxygen-past.bin")
+        guard !FileManager.default.fileExists(atPath: target.path) else { return }
+        var found: [OxygenLog.Sample] = []
+        for file in files where file.lastPathComponent.hasPrefix("raw-") {
+            let read = autoreleasepool { () -> [OxygenLog.Sample]? in
+                (try? Data(contentsOf: file, options: .mappedIfSafe)).map(OxygenLog.samples(inRawLog:))
+            }
+            guard let read else { return }
+            found += read
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        let data = OxygenLog.encode(found)
+        guard (try? data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return }
+        let count = data.count / 6
+        await MainActor.run { ConnectionLog.add("oxygen byte: \(count) past seconds kept") }
     }
 
     /// Writes demo records straight into the demo folder.
@@ -298,11 +329,48 @@ final class BandStore: @unchecked Sendable {
         return changed
     }
 
+    /// Skin temperature became the middle value of the night, as WHOOP's. A band night saved with the average is worked out again from its own records, its
+    /// old value kept as `skinTempMean`; that also marks it as done, so a restored older backup is
+    /// put right too. A night whose records are gone keeps its number. Nothing else changes.
+    private func updateSkinTemps() async -> Int {
+        // Worked out first (slow), then put into the nights as saved at that moment.
+        var found: [Date: SleepNight] = [:]
+        for n in nights() where !n.isImported && n.skinTemp != nil && n.skinTempMean == nil {
+            found[n.inBed] = autoreleasepool {
+                SleepAnalyzer.middleSkinTemp(of: n, epochs: Epoch.build(from: records(from: n.inBed, to: n.outOfBed)))
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard !found.isEmpty else { return 0 }
+        var changed = 0
+        changeNights { current in
+            let after = current.map { n -> SleepNight in
+                guard let f = found[n.inBed], n.skinTempMean == nil, n.skinTemp == f.skinTempMean else { return n }
+                var m = n; m.skinTemp = f.skinTemp; m.skinTempMean = f.skinTempMean
+                changed += 1
+                return m
+            }
+            return changed > 0 ? after : nil
+        }
+        return changed
+    }
+
     // MARK: Days (strain and recovery per day)
 
     private var daysURL: URL { folder.appendingPathComponent("days.json") }
 
     func days() -> [DaySummary] { cachedList(daysURL, as: DaySummary.self) }
+
+    /// A day's strain for the sleep need: the band's, or WHOOP's from an import for days it has
+    /// none.
+    func strainOfDay(calendar cal: Calendar) -> (Date) -> Double? {
+        var byDay: [Date: Double] = [:]
+        for d in savedImport()?.days ?? [] {
+            if let s = d.strain { byDay[cal.startOfDay(for: d.wakeOnset ?? d.cycleStart.addingTimeInterval(86400))] = s }
+        }
+        for d in days() { if let s = d.strain { byDay[cal.startOfDay(for: d.day)] = s } }
+        return { byDay[cal.startOfDay(for: $0)] }
+    }
 
     // MARK: Read cache
 
@@ -433,6 +501,8 @@ final class BandStore: @unchecked Sendable {
     func eraseAll() {
         lock.lock(); defer { lock.unlock() }
         rawBuffer.removeAll()
+        LastInsights.erase()
+        NightNeed.forgetNaps()
         for u in (try? FileManager.default.contentsOfDirectory(at: realFolder, includingPropertiesForKeys: nil)) ?? [] {
             try? FileManager.default.removeItem(at: u)
         }

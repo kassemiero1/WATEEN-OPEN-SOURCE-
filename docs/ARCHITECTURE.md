@@ -9,6 +9,9 @@
 | `Wateen/DesignSystem` | Colours, type, spacing, shared pieces |
 | `Wateen/Resources` | Texts (English and Arabic), fonts, artwork |
 | `Shared`, `WateenWidget` | The widget and Live Activities, and what they share with the app |
+| `wateen-android/shared` | The same calculations in Kotlin, with tests. No Android code in them |
+| `wateen-android/app` | The Android app in Jetpack Compose. It takes texts, fonts and artwork from `Wateen/Resources` when it's built |
+| `wateen-android/parity` | Runs the same made-up days through the Swift and Kotlin calculations and compares every number |
 | `WateenUITests` | Opens every screen, takes pictures, and checks the Arabic |
 | `connector` | The optional Cloudflare worker that lets Claude read your summary |
 | `Tools` | The fake test band, and the scripts that draw the artwork |
@@ -24,9 +27,11 @@
 
 ## Storage
 
-Logs of food and drink use SwiftData; band data and most lists are files; small settings are in UserDefaults; keys are in the Keychain. `SavedList` protects lists: a file that can't be read is kept aside, never overwritten.
+On the iPhone: logs of food and drink use SwiftData; band data and most lists are files; small settings are in UserDefaults; keys are in the Keychain. `SavedList` protects lists: a file that can't be read is kept aside, never overwritten.
 
-## The project file
+On Android everything is in the app's private files, and API keys are encrypted with a key from the Android Keystore.
+
+## The project files
 
 `project.yml` describes the Xcode project; XcodeGen generates it. The `.xcodeproj` isn't stored in git.
 

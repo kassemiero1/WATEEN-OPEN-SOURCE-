@@ -54,6 +54,16 @@ enum LabStore {
         }
     }
 
+    #if DEBUG
+    static func showSample() {
+        func m(_ n: String, _ v: Double, _ u: String, _ l: Double?, _ h: Double?) -> LabMarker { LabMarker(name: n, value: v, unit: u, low: l, high: h) }
+        reports = [(0, 34.5, 118.0), (120, 24, 138)].map { back, d, ldl in
+            LabReport(date: .now.addingTimeInterval(-Double(back) * 86400), lab: "Al Borg", markers: [
+                m("Vitamin D (25-OH)", d, "ng/mL", 30, 100), m("LDL cholesterol", ldl, "mg/dL", nil, 116), m("Ferritin", 44, "ng/mL", 15, 150), m("TSH", 2.1, "mIU/L", nil, nil), m("HbA1c", 5.2, "%", 4, 5.6)])
+        }
+    }
+    #endif
+
     static let instructions = """
     You read medical lab reports (blood tests). Extract every test result you can see.
     Reply with ONLY JSON, no prose, in this shape:
@@ -87,10 +97,32 @@ enum LabStore {
 /// the mark and BIOMARKERS, the Add Lab Results card with a white UPLOAD RESULTS button, your
 /// reports, then privacy. Wateen sells no tests, so there's no waitlist card.
 struct LabResultsView: View {
+    @AppStorage(NewDesign.key) private var newDesign = true
     @State private var reports = LabStore.reports
     @State private var showAdd = false
 
     var body: some View {
+        Group { if newDesign { AnyView(newer) } else { AnyView(earlier) } }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text("Lab results").homeCaps(newDesign ? 14 : 15) } }
+            .sheet(isPresented: $showAdd, onDismiss: { reports = LabStore.reports }) { AddLabSheet() }
+    }
+
+    private var newer: some View {
+        let states = LabsSummaryView.latest().map(\.state)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                NewLabsHero(parts: MarkerState.allCases.map { s in (states.filter { $0 == s }.count, s.color) })
+                NewLabsAdd { showAdd = true }
+                ForEach(reports) { r in report(r) }
+                NewLabsPrivacy()
+            }
+            .padding(.horizontal, 16).padding(.bottom, 40)
+        }
+        .background { CornerGround(color: CornerGround.labs) }
+    }
+
+    private var earlier: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 hero
@@ -105,9 +137,6 @@ struct LabResultsView: View {
                 .frame(height: 420).ignoresSafeArea()
         }
         .whoopPage()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Text("Lab results").homeCaps(15) } }
-        .sheet(isPresented: $showAdd, onDismiss: { reports = LabStore.reports }) { AddLabSheet() }
     }
 
     private var hero: some View {
@@ -201,6 +230,7 @@ struct LabResultsView: View {
 
 /// Every marker you've had tested, with its latest value; tap one for its history.
 struct BiomarkersView: View {
+    @AppStorage(NewDesign.key) private var newDesign = true
     private var latest: [LabMarker] {
         var seen: [String: LabMarker] = [:]
         for r in LabStore.reports.sorted(by: { $0.date > $1.date }) {
@@ -209,7 +239,9 @@ struct BiomarkersView: View {
         return seen.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    var body: some View {
+    var body: some View { Group { if newDesign { AnyView(LabsSummaryView()) } else { AnyView(earlier) } } }
+
+    private var earlier: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 let list = latest
@@ -284,6 +316,8 @@ struct LabMarkerView: View {
                             }
                         }
                         .chartScrub($scrub)
+                        .chartXAxis { dateAxis(points.first?.0, points.last?.0) }
+                        .chartYAxis { numberAxis() }
                         .padding(.top, 34)
                         .frame(height: 214)
                         .environment(\.layoutDirection, .leftToRight)

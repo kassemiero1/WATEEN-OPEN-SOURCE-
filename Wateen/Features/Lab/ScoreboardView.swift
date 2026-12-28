@@ -5,6 +5,8 @@ import WateenCore
 
 /// Lab > Scoreboard: every metric, every method version, against Whoop.
 struct ScoreboardSection: View {
+    /// One group's boards alone, without the keys around them (the new design's How close to WHOOP).
+    var only: BakeoffMetric.Group? = nil
     @State private var boards: [MetricBoard] = []
     @State private var running = false
     @State private var importing = false
@@ -13,46 +15,14 @@ struct ScoreboardSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            Text(tr("Each metric is worked out many ways (Wateen's own, published methods and their variations) on the same recorded nights, then checked against Whoop's numbers from your exports. After %lld nights with both, the closest one is used.", MetricBoard.autoPickNights))
-                .font(.w(.footnote)).foregroundStyle(.wText2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: Spacing.s) {
-                Button { importing = true } label: {
-                    Label("Whoop sleep screenshot", systemImage: "photo.badge.plus").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wSecondary)
-                Button { run() } label: {
-                    HStack(spacing: 6) {
-                        if running { ProgressView() }
-                        Text(tr(running ? "Scoring…" : "Score again"))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wSecondary)
-                .disabled(running)
-            }
-
-            if !boards.isEmpty {
-                ShareLink(item: ScoresFile(csv: ScoresExport.csv(boards: boards, inUse: inUseIDs)),
-                          preview: SharePreview("Wateen scores.csv")) {
-                    Label("Share results", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wSecondary)
-            }
-
-            if !boards.isEmpty { LockRow(onChange: run) }
-
-            Picker("Group", selection: $group) {
-                ForEach(BakeoffMetric.Group.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-
-            ForEach(boards.filter { $0.metric.group == group }) { b in
+            if only == nil { keys }
+            let shown = boards.filter { $0.metric.group == only ?? group }
+            ForEach(shown) { b in
                 NavigationLink { MetricBoardView(board: b, onChange: run) } label: { BoardCard(board: b) }
                     .buttonStyle(.plain)
             }
-            if boards.isEmpty && !running {
+            if only != nil && running && boards.isEmpty { PendingNote(text: "Scoring…") }
+            if (only == nil ? boards : shown).isEmpty && !running {
                 PendingNote(text: "Nothing to score yet. It fills in once the band has recorded nights and you've imported a Whoop export (Settings > Import from Whoop).")
             }
             if let lastRun {
@@ -62,6 +32,44 @@ struct ScoreboardSection: View {
         }
         .task { if boards.isEmpty { run() } }
         .sheet(isPresented: $importing, onDismiss: run) { ScreenshotImportView() }
+    }
+
+    /// What it is, the keys and the group picker.
+    @ViewBuilder private var keys: some View {
+        Text(tr("Each metric is worked out many ways (Wateen's own, published methods and their variations) on the same recorded nights, then checked against Whoop's numbers from your exports. After %lld nights with both, the closest one is used.", MetricBoard.autoPickNights))
+            .font(.w(.footnote)).foregroundStyle(.wText2)
+            .fixedSize(horizontal: false, vertical: true)
+
+        HStack(spacing: Spacing.s) {
+            Button { importing = true } label: {
+                Label("Whoop sleep screenshot", systemImage: "photo.badge.plus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.wSecondary)
+            Button { run() } label: {
+                HStack(spacing: 6) {
+                    if running { ProgressView() }
+                    Text(tr(running ? "Scoring…" : "Score again"))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.wSecondary)
+            .disabled(running)
+        }
+
+        if !boards.isEmpty {
+            ShareLink(item: ScoresFile(csv: ScoresExport.csv(boards: boards, inUse: inUseIDs)),
+                      preview: SharePreview("Wateen scores.csv")) {
+                Label("Share results", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.wSecondary)
+        }
+
+        if !boards.isEmpty { LockRow(onChange: run) }
+
+        Picker("Group", selection: $group) {
+            ForEach(BakeoffMetric.Group.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
+        }
+        .pickerStyle(.segmented)
     }
 
     private var inUseIDs: [BakeoffMetric: String] {
@@ -139,7 +147,8 @@ enum BoardFormat {
         if m == .workoutZones { return tr("%@ min apart", String(format: "%.0f", miss)) }
         if m == .workoutFound { return tr("%@%% missed", String(format: "%.0f", miss)) }
         let unit = m.unit.isEmpty ? "" : " " + tr(m.unit)
-        return "±" + value(miss, m) + unit
+        // The mark keeps the sign before the number in Arabic.
+        return (AppLanguage.isArabic ? "\u{200E}" : "") + "±" + value(miss, m) + unit
     }
 
     /// The honest check on nights that choosing never saw.
@@ -301,6 +310,8 @@ struct MetricBoardView: View {
             }
         }
         .chartScrub($scrub)
+        .chartXAxis { dateAxis(rows.first?.day, rows.last?.day) }
+        .chartYAxis { numberAxis() }
         .chartForegroundStyleScale(domain: ["Whoop"] + shown.map { MethodNames.display($0.info.name) },
                                    range: [Palette.textPrimary] + shown.indices.map { i in
                                        [board.metric.tint, Palette.ai, Palette.caution, Palette.textTertiary][i % 4]

@@ -253,7 +253,7 @@ struct StrengthSessionView: View {
                 Image(systemName: "timer").font(.w(18)).accessibilityHidden(true)
                 Text(left > 0 ? tr("Rest %@", clock(left)) : tr("Rest over. Next set.")).font(.wNum(17, .semibold)).monospacedDigit()
                 Spacer()
-                Button { restUntil = until.addingTimeInterval(30) } label: { Text(verbatim: "+30s").font(.w(15, .semibold)).frame(minWidth: 44, minHeight: 40) }
+                Button { restUntil = until.addingTimeInterval(30) } label: { Text(verbatim: AppLanguage.isArabic ? "+30".displayDigits : "+30s").font(.w(15, .semibold)).frame(minWidth: 44, minHeight: 40) }
                     .accessibilityLabel(tr("Add 30 seconds"))
                 Button { restUntil = nil } label: { Text("Skip").homeCaps(12).frame(minWidth: 44, minHeight: 40) }
             }

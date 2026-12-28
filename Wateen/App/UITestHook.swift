@@ -69,6 +69,12 @@ struct UITestScreen: View {
                 log.logCaffeine(130, label: "Coffee", at: .now.addingTimeInterval(-3 * 3600))
                 log.logCaffeine(90, label: "Tea", at: .now.addingTimeInterval(-40 * 60))
                 log.logWater(500, at: .now.addingTimeInterval(-2 * 3600))
+                // Meals today and over the week, for the meal cards, "Eat again" and the last 7 days.
+                log.logMeal("Omelette", kcal: 420, protein: 28, carbs: 30, fat: 18, at: .now.addingTimeInterval(-4 * 3600))
+                log.logMeal("Chicken kabsa", kcal: 650, protein: 38, carbs: 80, fat: 19, at: .now.addingTimeInterval(-3600))
+                for (i, kcal) in [2150.0, 1900, 2600, 1750, 2050].enumerated() {
+                    log.logMeal("Chicken kabsa", kcal: kcal, protein: kcal * 0.05, carbs: 210, fat: 70, at: .now.addingTimeInterval(-Double(i + 1) * 86_400))
+                }
             }
             guard !ready else { return }
             if !DemoMode.isOn { await DemoMode.turnOn() } else { BandInsights.shared.refresh() }
@@ -79,9 +85,12 @@ struct UITestScreen: View {
     @ViewBuilder private var content: some View {
         switch name {
         case "tabs": RootView()
+        case "launch": ZStack { Color.black; LaunchMark(at: UITestHook.arg("at").flatMap(Double.init) ?? 1.5) }.ignoresSafeArea()
         case "onboarding": OnboardingView()
         case "pairing": PairingFlow(onBack: {}, onSkip: {}, onFinish: {})
         case "breathing": BreathingCheckView {}
+        case "insightCards": InsightGallery()
+        case "sinkScan": SinkScanSheet(expected: nil) { _ in }
         case "addFood": AddFoodSheet { _, _, _, _, _, _ in }
         case "meal": MealSheet { _, _, _, _, _, _ in }
         case "caffeine": CustomCaffeineSheet { _, _ in }
@@ -106,15 +115,20 @@ struct UITestScreen: View {
         case "stressInfo": MetricInfoSheet(id: .stress)
         case "stressSettings": StressSettingsSheet()
         case let n where n.hasPrefix("intro-"): IntroView(set: IntroSet(rawValue: String(n.dropFirst(6))) ?? .sm)
+        case "introGallery": IntroGallery()
+        case "ageRevealed": AgeRevealView(result: WateenAge.score(HealthspanAverages(values: [.sleepHours: 7.9, .sleepRegularity: 88, .steps: 11_000, .zoneLow: 320, .zoneHigh: 40, .restingHR: 50], days: 120), profile: HealthspanSettings.profile), shown: true) {}.whoopPage()
         case "articles": AllArticlesView()
         case "strength": StrengthTrainerView()
         case "strainTarget": StrainTargetView()
+        case "widgets": WidgetGallery()
         case "strengthIntro": IntroView(set: .st)
         case "exercisePicker": ExercisePicker { _ in }
         case "strengthSession": StrengthSessionView(session: StrengthSession(name: tr("Push day"), start: .now.addingTimeInterval(-1260), exercises: [
             StrengthExercise(name: "Bench press", sets: [StrengthSet(kg: 60, reps: 8, done: true), StrengthSet(kg: 60, reps: 8, done: true), StrengthSet(kg: 62.5, reps: 6)]),
             StrengthExercise(name: "Overhead press", sets: [StrengthSet(kg: 40, reps: 8), StrengthSet(kg: 40, reps: 8)])]))
         case "journal": JournalView()
+        case "journalStart": JournalStart(close: {}) {}
+        case "journalMorning": JournalView(morning: true)
         case "breathLive": BreathLiveView(kind: BreathKind(rawValue: UITestHook.arg("breathKind") ?? "") ?? .calm) { _ in }
         case "breathSafety": BreathSafetyView(kind: .energise, onStart: {}, onClose: {})
         default:
@@ -124,6 +138,9 @@ struct UITestScreen: View {
                 case "sleepPlanner": SleepPlannerView()
                 case "breathSession": BreathSessionView(kind: .sigh)
                 case "wateenAge": WateenAgeDetailView()
+                case "wateenAgeLong":
+                    let _ = HealthspanModel.shared.weeks.isEmpty ? HealthspanModel.shared.showSample() : ()
+                    WateenAgeDetailView()
                 case "sleepSchedule": SleepScheduleView()
                 case "streak": StreakInfoView()
                 case "streakPopup": StreakCelebration(milestone: 5)
@@ -132,6 +149,8 @@ struct UITestScreen: View {
                 case "nutrition": NutritionView()
                 case "health": HealthView()
                 case "lab": LabView()
+                case "labClose": ClosePage()
+                case "labRule": CloseRulePage()
                 case "coach": CoachView()
                 case "sleep": SleepView()
                 case "strain": StrainView()
@@ -142,6 +161,18 @@ struct UITestScreen: View {
                 case "chatHistory": ChatHistoryView()
                 case "addActivity": AddActivitySheet { _ in }
                 case "labResults": LabResultsView()
+                case "labsSample":
+                    // A made-up report, for the screenshot check only.
+                    let _ = LabStore.reports.isEmpty ? LabStore.showSample() : ()
+                    LabResultsView()
+                case "biomarkers": BiomarkersView()
+                case "biomarkersSample":
+                    let _ = LabStore.reports.isEmpty ? LabStore.showSample() : ()
+                    BiomarkersView()
+                case "biomarkerNew": UntestedMarkerView(marker: Biomarker.all[0])
+                case "healthLong":
+                    let _ = HealthspanModel.shared.weeks.isEmpty ? HealthspanModel.shared.showSample() : ()
+                    HealthView()
                 case "hormonalSetup": HormonalSetupView()
                 case "activityPicker": NavigationStack { ActivityTypePicker(selection: .constant("padel")) }
                 case "memorySnapshot": MemorySnapshotView()
@@ -197,7 +228,7 @@ struct UITestScreen: View {
                 case "stress": StressView()
                 case "stressTrends": StressTrendsView(part: .total)
                 case "vitals": VitalsView()
-                case "trends": TrendsView()
+                case "trends": TrendsView(metric: UITestHook.arg("metric").flatMap(TrendMetric.init) ?? .recovery, period: UITestHook.arg("metric") == nil ? .week : .month)
                 case "zones": ZoneTrendView(kind: .low)
                 case "strainGuide": StrainRecoveryGuide()
                 case "learn": ScrollView { LearnSection().padding() }
@@ -214,11 +245,11 @@ extension UITestHook {
     static var markdownSample: String {
         AppLanguage.isArabic ? """
         # بداية ثابتة 👏
-        دخلت اليوم باستشفاء **75% أخضر** و**60 ms HRV** وكفاءة نوم **90%**، وهذي قاعدة قوية تبني عليها.
+        بدأت اليوم بتعافٍ **75% أخضر** و**60 ms HRV** وكفاءة نوم **90%**، وهذه قاعدة قوية تبني عليها.
         ## حركة اليوم
-        - **مشي** 🚶 – مشي خفيف يحرّكك بدون ما يزيد الإجهاد.
-        - **يوغا** 🧘 – تساعدك تهدى قبل النوم.
-        قل لي أيها تبي، وأساعدك ترتّب باقي يومك.
+        - **مشي** 🚶 – مشي خفيف يحرّكك دون أن يزيد الإجهاد.
+        - **يوغا** 🧘 – تساعدك على الهدوء قبل النوم.
+        أخبرني أيها تريد، وسأساعدك على ترتيب بقية يومك.
         """ : """
         # Steady start 👏
         You came into today with a **75% green Recovery, 60 ms HRV, and 90% sleep efficiency** — a solid base to build from.

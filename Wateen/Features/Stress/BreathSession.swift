@@ -111,6 +111,7 @@ struct BreathRow: View {
 /// the last result, with heart rate before and after, shows here when it ends.
 struct BreathSessionView: View {
     let kind: BreathKind
+    @Environment(\.colorScheme) private var scheme
     @State private var live = false
     @State private var result: BreathResult?
 
@@ -149,13 +150,19 @@ struct BreathSessionView: View {
         }
     }
 
-    private var hero: some View {
-        let tint: [Color] = switch kind {
+    /// The header's own dark color in light mode, where the header has already faded to white behind the rows.
+    private var rowFill: Color { scheme == .dark ? .white.opacity(0.08) : tint[1].opacity(0.88) }
+
+    private var tint: [Color] {
+        switch kind {
         case .calm: [Color(hex: 0x4E6A82), Color(hex: 0x2C3E4E)]
         case .sigh: [Color(hex: 0x5D6F7E), Color(hex: 0x33424F)]
         case .energise: [Color(hex: 0xB8323A), Color(hex: 0x5A1A22)]
         }
-        return LinearGradient(colors: tint + [Color(light: 0xF2F3F5, dark: 0x101418)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private var hero: some View {
+        LinearGradient(colors: tint + [Color(light: 0xF2F3F5, dark: 0x101418)], startPoint: .top, endPoint: .bottom)
             .frame(height: result == nil ? 520 : 640)
             .opacity(0.9)
             .accessibilityHidden(true)
@@ -163,7 +170,7 @@ struct BreathSessionView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr(kind.title)).font(.w(30, .bold)).tracking(2.4).textCase(.uppercase)
+            Text(tr(kind.title)).font(.w(30, .bold)).tracking(AppLanguage.isArabic ? 0 : 2.4).textCase(.uppercase)
                 .foregroundStyle(.white).padding(.top, 70)
                 .accessibilityAddTraits(.isHeader)
             Text(tr(kind.about)).font(.w(15)).foregroundStyle(.white.opacity(0.78))
@@ -176,10 +183,12 @@ struct BreathSessionView: View {
                             .frame(width: 34).accessibilityHidden(true)
                         Text(tr(r.0)).homeCaps(14, color: .white)
                         Spacer()
-                        Text(r.1.displayDigits).font(.wNum(22, .bold)).monospacedDigit().foregroundStyle(.white)
+                        // Two lines in Arabic: in for 4 seconds, out for 6, each in words.
+                        Text(r.1.displayDigits).font(.wNum(r.1.contains("\n") ? 18 : 22, .bold)).monospacedDigit().foregroundStyle(.white)
+                            .multilineTextAlignment(.trailing).fixedSize()
                     }
-                    .padding(.horizontal, 22).frame(minHeight: 70)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.horizontal, 22).padding(.vertical, 8).frame(minHeight: 70)
+                    .background(rowFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .accessibilityElement(children: .combine)
                 }
             }

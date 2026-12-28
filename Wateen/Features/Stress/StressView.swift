@@ -184,6 +184,8 @@ struct StressView: View {
     @State private var settings = false
     /// The minute under your finger on the chart; the dial shows it while you hold.
     @State private var picked: StressPoint?
+    @State private var part = StressPart.total
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     var body: some View { bodyCore.featureIntro(.sm) }
 
@@ -203,7 +205,18 @@ struct StressView: View {
 
                 // Today's dial says "Calculating" while the band is sending data but the newest reading isn't in yet (WHOOP).
                 StressCalculating(latest: latest?.readAt(), active: dayOffset == 0 && picked == nil && insights.baseline.lnRMSSD != nil) { calculating in
-                    StressDial(value: calculating ? nil : value, caption: calculating ? nil : caption, personal: personal, calculating: calculating)
+                    let dial = StressDial(value: calculating ? nil : value, caption: calculating ? nil : caption, personal: personal, calculating: calculating)
+                    if newDesign {
+                        // Under a finger the dial follows the line; the light and the words stay with the day.
+                        VStack(spacing: 0) {
+                            dial
+                            if let v = dayValue, !calculating { PageSays(sentence: .stress(v, detail: personal, today: dayOffset == 0)) }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .ringGlow(calculating ? nil : dayValue.map { StressColors.of($0) })
+                    } else {
+                        dial
+                    }
                 }
                 .frame(maxWidth: .infinity).padding(.top, 22)
 
@@ -214,7 +227,7 @@ struct StressView: View {
                         .padding(.horizontal, 8).padding(.top, 16)
                 } else if let span, span.points.contains(where: { $0.value != nil }) {
                     StressDayChart(span: span, now: dayOffset == 0 ? .now : nil, picked: $picked)
-                        .frame(height: 190).padding(.top, 28)
+                        .frame(height: 190).padding(.top, newDesign ? 0 : 28)
                         .overlay(alignment: .bottomTrailing) {
                             Button { zoom = true } label: {
                                 Image(systemName: "plus.magnifyingglass").font(.w(17, .medium)).foregroundStyle(.wText)
@@ -226,6 +239,7 @@ struct StressView: View {
                             .padding(.trailing, 10).padding(.bottom, 22)
                             .accessibilityLabel(tr("Zoom in"))
                         }
+                        .modifier(InNewCard(on: newDesign)).padding(.top, newDesign ? 24 : 0)
                 } else if loading {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 190).padding(.top, 28)
                 } else {
@@ -233,15 +247,30 @@ struct StressView: View {
                         .padding(.horizontal, 8).padding(.top, 16)
                 }
 
-                VStack(spacing: 16) {
-                    ForEach(StressPart.allCases) { part in
-                        StressPartCard(part: part, day: shownDay, today: span?.levels(part, from: dayOffset == 0 ? insights.day?.start : nil),
+                if newDesign {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Picker(tr("Stress"), selection: $part) {
+                            ForEach(StressPart.allCases) { Text(tr($0.title)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        StressPartBody(part: part, day: shownDay, today: span?.levels(part, from: dayOffset == 0 ? insights.day?.start : nil),
                                        before: StressLevels.average(previous.map { $0.levels(part) }))
                     }
-                }
-                .padding(.top, 34)
+                    .padding(.bottom, -8)
+                    .newCard()
+                    .padding(.top, 12)
+                    PageHead(title: "Sessions")
+                } else {
+                    VStack(spacing: 16) {
+                        ForEach(StressPart.allCases) { part in
+                            StressPartCard(part: part, day: shownDay, today: span?.levels(part, from: dayOffset == 0 ? insights.day?.start : nil),
+                                           before: StressLevels.average(previous.map { $0.levels(part) }))
+                        }
+                    }
+                    .padding(.top, 34)
 
-                Text("Sessions").homeCaps(12.5, color: Palette.textSecondary).padding(.top, 34).padding(.horizontal, 4)
+                    Text("Sessions").homeCaps(12.5, color: Palette.textSecondary).padding(.top, 34).padding(.horizontal, 4)
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(BreathKind.allCases) { k in
@@ -250,7 +279,7 @@ struct StressView: View {
                     }
                 }
                 .scrollClipDisabled()
-                .padding(.top, 10)
+                .padding(.top, newDesign ? 0 : 10)
 
                 if !howHidden { howItWorks.padding(.top, 30).padding(.horizontal, -16) }
 
@@ -368,6 +397,12 @@ private struct StressSettingsButton: ViewModifier {
             content.toolbar { ToolbarItem(placement: .topBarTrailing) { button } }
         }
     }
+}
+
+/// The new design's card around the day's line.
+private struct InNewCard: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.newCard(14) } else { content } }
 }
 
 // MARK: - Dial
@@ -662,7 +697,24 @@ private struct StressPartCard: View {
                 Image(systemName: part.symbol).font(.w(15)).foregroundStyle(.wText2).frame(width: 20)
                 Text(tr(part.title)).homeCaps(12.5)
             }
-            (Text(Fmt.format(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) + " " + tr("stress"))
+            StressPartBody(part: part, day: day, today: today, before: before)
+        }
+        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+private struct StressPartBody: View {
+    let part: StressPart
+    let day: Date
+    let today: StressLevels?
+    let before: StressLevels?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let named = Fmt.format(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            (Text(AppLanguage.isArabic ? tr("stress") + " " + named : named + " " + tr("stress"))
                 .foregroundColor(Palette.textPrimary)
              + Text(" " + tr("vs. previous 7 days")).foregroundColor(Palette.textSecondary))
                 .font(.w(AppLanguage.isArabic ? 13 : 11.5, .bold)).tracking(AppLanguage.isArabic ? 0 : 1.1)
@@ -695,9 +747,7 @@ private struct StressPartCard: View {
             .buttonStyle(.plain)
             .padding(.top, 6)
         }
-        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func column(_ name: String, _ v: Double?, _ was: Double?, _ color: Color) -> some View {
@@ -788,7 +838,10 @@ private struct HowCard: View {
     let card: IntroCard
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReadMoreArt(name: card.image, width: 240, height: 150)
+            IntroArt(card: card, colors: IntroSet.sm.colors, side: 144)
+                .frame(width: 240, height: 150)
+                .background(LinearGradient(colors: [Color(hex: 0x1F2A30), Color(hex: 0x0F1518)], startPoint: .top, endPoint: .bottom))
+                .accessibilityHidden(true)
             Text(tr(card.title)).homeCaps(12.5).padding(.top, 14).padding(.horizontal, 14)
             if let body = card.body {
                 Text(tr(body)).font(.w(14)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
@@ -833,64 +886,14 @@ struct StressTrendsView: View {
     @State private var month = false
     @State private var days: [StressSpan] = []
     @State private var loading = true
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     var body: some View {
         let levels = days.map { $0.levels(part) }
         let withData = levels.filter { $0.total > 0 }
         let avgHigh = withData.isEmpty ? nil : withData.map(\.high).reduce(0, +) / Double(withData.count)
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Menu {
-                    Picker(tr("Stress"), selection: $part) {
-                        ForEach(StressPart.allCases) { Text(tr($0.trendTitle)).tag($0) }
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: part.symbol).foregroundStyle(.wText2)
-                        Text(tr(part.trendTitle)).homeCaps(12.5)
-                        Spacer()
-                        Image(systemName: "chevron.down").font(.w(13, .semibold))
-                    }
-                    .foregroundStyle(.wText).padding(.horizontal, 16).frame(minHeight: 48)
-                    .background(WCardFill(), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Avg. high stress").homeCaps(11, color: Palette.textSecondary)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(avgHigh.map { Fmt.clock(minutes: $0) } ?? "—").font(.wNum(34, .bold)).monospacedDigit()
-                            Text("hr").font(.w(15, .semibold)).foregroundStyle(.wText2)
-                        }
-                        .foregroundStyle(.wText)
-                    }
-                    Spacer()
-                    Picker(tr("Period"), selection: $month) {
-                        Text("W").tag(false)
-                        Text("M").tag(true)
-                    }
-                    .pickerStyle(.segmented).frame(width: 120)
-                }
-
-                if let avgHigh {
-                    Text(tr(month ? "You spent an average of %@ a day in high stress this month." : "You spent an average of %@ a day in high stress this week.",
-                            Fmt.duration(minutes: avgHigh)))
-                        .font(.w(15)).foregroundStyle(.wText2)
-                }
-
-                HStack(spacing: 14) {
-                    key(StressColors.high, "High"); key(StressColors.medium, "Medium"); key(StressColors.low, "Low")
-                }
-
-                if loading {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 240)
-                } else {
-                    StressShareChart(days: days, levels: levels).frame(height: 260)
-                }
-
-                Text(tr(part.about)).font(.w(15)).foregroundStyle(.wText2)
-            }
-            .padding(16)
+            Group { if newDesign { AnyView(newer(levels, avgHigh)) } else { AnyView(earlier(levels, avgHigh)) } }
         }
         .whoopPage()
         .navigationBarTitleDisplayMode(.inline)
@@ -902,6 +905,104 @@ struct StressTrendsView: View {
             days = await Task.detached(priority: .userInitiated) { StressLoader.days(n, endingOn: now, now: now, x) }.value
             loading = false
         }
+    }
+
+    private func earlier(_ levels: [StressLevels], _ avgHigh: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Menu {
+                Picker(tr("Stress"), selection: $part) {
+                    ForEach(StressPart.allCases) { Text(tr($0.trendTitle)).tag($0) }
+                }
+            } label: {
+                HStack {
+                    Image(systemName: part.symbol).foregroundStyle(.wText2)
+                    Text(tr(part.trendTitle)).homeCaps(12.5)
+                    Spacer()
+                    Image(systemName: "chevron.down").font(.w(13, .semibold))
+                }
+                .foregroundStyle(.wText).padding(.horizontal, 16).frame(minHeight: 48)
+                .background(WCardFill(), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Avg. high stress").homeCaps(11, color: Palette.textSecondary)
+                    highTime(avgHigh, 34)
+                }
+                Spacer()
+                Picker(tr("Period"), selection: $month) {
+                    Text("W").tag(false)
+                    Text("M").tag(true)
+                }
+                .pickerStyle(.segmented).frame(width: 120)
+            }
+
+            if let avgHigh {
+                Text(tr(month ? "You spent an average of %@ a day in high stress this month." : "You spent an average of %@ a day in high stress this week.",
+                        Fmt.duration(minutes: avgHigh)))
+                    .font(.w(15)).foregroundStyle(.wText2)
+            }
+
+            keys
+
+            if loading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+            } else {
+                StressShareChart(days: days, levels: levels).frame(height: 260)
+            }
+
+            Text(tr(part.about)).font(.w(15)).foregroundStyle(.wText2)
+        }
+        .padding(16)
+    }
+
+    private func newer(_ levels: [StressLevels], _ avgHigh: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(StressPart.allCases) { p in PickChip(title: p.trendTitle, on: p == part) { part = p } } }
+                    .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+            VStack(alignment: .leading, spacing: 0) {
+                Picker(tr("Period"), selection: $month) {
+                    Text(tr("Week")).tag(false)
+                    Text(tr("Month")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Avg. high stress").homeCaps(12, color: Palette.textSecondary)
+                    highTime(avgHigh, 46)
+                }
+                .accessibilityElement(children: .combine)
+                .padding(.top, 16)
+                if let avgHigh {
+                    Text(tr(month ? "You spent an average of %@ a day in high stress this month." : "You spent an average of %@ a day in high stress this week.",
+                            Fmt.duration(minutes: avgHigh)))
+                        .font(.w(15.5)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                }
+                keys.padding(.top, 18).padding(.bottom, 16)
+                if loading {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 260)
+                } else {
+                    StressShareChart(days: days, levels: levels).frame(height: 260)
+                }
+            }
+            .newCard()
+            Text(tr(part.about)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true).newCard()
+        }
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 40)
+    }
+
+    private func highTime(_ v: Double?, _ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(v.map { Fmt.clock(minutes: $0) } ?? "—").font(.wNum(size, .bold)).monospacedDigit()
+            Text("hr").font(.w(15, .semibold)).foregroundStyle(.wText2)
+        }
+        .foregroundStyle(.wText)
+    }
+
+    private var keys: some View {
+        HStack(spacing: 14) { key(StressColors.high, "High"); key(StressColors.medium, "Medium"); key(StressColors.low, "Low") }
     }
 
     private func key(_ c: Color, _ t: String) -> some View {

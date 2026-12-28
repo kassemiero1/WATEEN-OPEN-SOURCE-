@@ -11,6 +11,8 @@ struct AchievementCelebrationView: View {
     let done: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The app's look: this screen is always dark, over a light Home too.
+    @Environment(\.colorScheme) private var scheme
     @State private var index = 0
     @State private var shown = false
     @State private var landed = false
@@ -28,7 +30,7 @@ struct AchievementCelebrationView: View {
         let accent = AchievementLook.accent(b.category)
         ZStack {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-            Color.black.opacity(0.62).ignoresSafeArea()
+            Color.black.opacity(scheme == .light ? 0.9 : 0.62).ignoresSafeArea()
             RadialGradient(colors: [accent.opacity(0.5), .clear], center: UnitPoint(x: 0.5, y: 0.36), startRadius: 0, endRadius: 330)
                 .ignoresSafeArea()
                 .opacity(landed ? 1 : 0)
@@ -48,6 +50,7 @@ struct AchievementCelebrationView: View {
         }
         .opacity(shown ? 1 : 0)
         .environment(\.colorScheme, .dark)
+        .statusBarHidden(scheme == .light)   // its clock would be black on black
         .sensoryFeedback(.success, trigger: landed) { _, now in now }
         .task(id: index) { await present() }
         .sheet(isPresented: $details) {
@@ -223,8 +226,8 @@ private struct Confetti: View {
     }()
 
     var body: some View {
-        TimelineView(.animation(paused: start == .distantPast)) { time in
-            let t = time.date.timeIntervalSince(start)
+        Moving(paused: start == .distantPast) { now in
+            let t = now.timeIntervalSince(start)
             Canvas { ctx, size in
                 guard t > 0, t < Self.life else { return }
                 let drag = (1 - exp(-1.4 * t)) / 1.4

@@ -22,9 +22,36 @@ enum SleepPlanner {
         return usual
     }
 
-    static func plan(entries: [IntakeEntry], now: Date = .now) -> SleepPlan {
+    // MARK: Tonight's need: today's strain, the sleep debt and naps
+
+    private static var needKey: String { DemoMode.isOn ? "sleep.tonightNeed.demo" : "sleep.tonightNeed" }
+    private static var saved: TonightNeed? {
+        UserDefaults.standard.data(forKey: needKey).flatMap { try? JSONDecoder().decode(TonightNeed.self, from: $0) }
+    }
+    /// The need with no band data: the one set in Settings.
+    static var usualNeed: Double { UserDefaults.standard.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8 }
+    /// Nil without a recent night from the band.
+    static func tonight(now: Date = .now) -> TonightNeed.Parts? { saved?.at(now, base: usualNeed) }
+    /// Hours to aim for tonight.
+    static func targetHours(now: Date = .now, goal: SleepGoal = .current) -> Double {
+        SleepGoal.targetHours(need: tonight(now: now)?.total ?? usualNeed, goal: goal)
+    }
+
+    /// After today is worked out. True when bedtime moved.
+    static func note(_ need: TonightNeed.Parts?, now: Date, slept: Date?) -> Bool {
+        let cal = Fmt.calendar, old = saved
+        // The next wake, as SleepPlan counts it.
+        var wake = cal.date(byAdding: .minute, value: wakeMinutes(now: now), to: cal.startOfDay(for: now))!
+        if wake <= now.addingTimeInterval(3 * 3600) { wake = cal.date(byAdding: .day, value: 1, to: wake)! }
+        let next = TonightNeed.next(old, need: need, now: now, wake: wake, slept: slept)
+        guard next != old else { return false }
+        UserDefaults.standard.set(next.flatMap { try? JSONEncoder().encode($0) }, forKey: needKey)
+        return next?.bed != old?.bed
+    }
+
+    static func plan(entries: [IntakeEntry], now: Date = .now, goal: SleepGoal = .current) -> SleepPlan {
         let d = UserDefaults.standard
-        let need = SleepGoal.targetHours(need: d.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8)
+        let need = targetHours(now: now, goal: goal)
         let halfLife = d.object(forKey: SettingsKey.caffeineHalfLife) as? Double ?? 5
         let threshold = d.object(forKey: SettingsKey.caffeineSleepThreshold) as? Double ?? 50
         let doses = entries.filter { $0.kind == .caffeine && $0.date > now.addingTimeInterval(-CaffeineModel(halfLifeHours: halfLife).lookback) }.caffeineDoses
@@ -40,7 +67,7 @@ enum SleepPlanner {
         // Night 2 was lost when Wateen was swiped closed. At bedtime, remind
         // that the band is recording and the app must stay in the background.
         if d.string(forKey: "band.peripheralID") != nil || d.object(forKey: "band.lastSync") != nil {
-            let need = SleepGoal.targetHours(need: d.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8)
+            let need = targetHours()
             var m = (wakeMinutes() - Int(need * 60) - 15) % 1440
             if m < 0 { m += 1440 }
             let c = UNMutableNotificationContent()
@@ -50,7 +77,7 @@ enum SleepPlanner {
                                              trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: m / 60, minute: m % 60), repeats: true)))
         }
         guard d.bool(forKey: SettingsKey.windDownReminder) else { return }
-        let need = SleepGoal.targetHours(need: d.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8)
+        let need = targetHours()
         let wake = wakeMinutes()   // the alarm when one is on, like the plan card
         var minutes = (wake - Int(need * 60) - 15 - 30) % 1440
         if minutes < 0 { minutes += 1440 }
@@ -61,6 +88,11 @@ enum SleepPlanner {
         let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: minutes / 60, minute: minutes % 60), repeats: true)
         center.add(UNNotificationRequest(identifier: "wateen.winddown", content: content, trigger: trigger))
     }
+}
+
+extension SleepPlan {
+    /// Bedtime has passed and the wake time hasn't come: "Now", as WHOOP says it.
+    func bedIsNow(_ now: Date) -> Bool { now >= bedtime && now < wake }
 }
 
 struct SleepPlanCard: View {
@@ -83,10 +115,10 @@ struct SleepPlanCard: View {
                     ClaimChip(kind: .estimate)
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    Text(plan.bedtime.wTime).metric(MetricSize.card).foregroundStyle(.wText)
+                    Text(plan.bedIsNow(now) ? tr("Now") : plan.bedtime.wTime).metric(MetricSize.card).foregroundStyle(.wText)
                     Text("in bed").font(.w(.subheadline)).foregroundStyle(.wText2)
                 }
-                Text(tr("For %@ of sleep before %@.", Fmt.duration(hours: need * SleepGoal.current.share), plan.wake.wTime))
+                Text(tr("For %@ of sleep before %@.", Fmt.duration(hours: SleepPlanner.targetHours(now: now)), plan.wake.wTime))
                     .font(.w(.footnote)).foregroundStyle(.wText2)
                 Divider().overlay(.wSeparator)
                 row("moon.zzz.fill", "Wind down", plan.windDown.wTime)

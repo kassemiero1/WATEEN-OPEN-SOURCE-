@@ -259,8 +259,8 @@ public enum StrainMethods {
     public typealias Fn = @Sendable (_ epochs: [Epoch], _ restingHR: Double, _ age: Int, _ female: Bool) -> Double?
 
     public static let core: [(MethodInfo, Fn)] = [
-        (MethodInfo(id: "strain.wateen.1", name: "Wateen", version: "1",
-                    note: "Banister TRIMP per minute above 25 % of reserve; 3.1 x ln(1 + TRIMP/3), capped at 21."),
+        (MethodInfo(id: "strain.wateen.1", name: "Wateen", version: "2",
+                    note: "Load per minute above 31 % of heart-rate reserve, e^(4 x (share - 0.5)), from the usual resting heart rate; 3.39 + 5.46 x ln(1 + 0.027 x load), capped at 21."),
          { e, r, a, f in e.compactMap(\.bpm).count >= 20 ? StrainScore(epochs: e, restingHR: r, age: a, female: f).strain : nil }),
     ]
 
@@ -313,7 +313,7 @@ public enum TempMethods {
     public typealias Fn = @Sendable (_ night: SleepNight, _ epochs: [Epoch]) -> Double?
 
     public static let core: [(MethodInfo, Fn)] = [
-        (MethodInfo(id: "temp.wateen.1", name: "Whole night", version: "1", note: "Mean skin temperature over the sleep window."),
+        (MethodInfo(id: "temp.wateen.1", name: "Whole night", version: "2", note: "Middle skin temperature over the sleep window, as WHOOP."),
          { n, _ in n.skinTemp }),
         (MethodInfo(id: "temp.settled.1", name: "Settled sleep", version: "1",
                     note: "Mean over sleep only, skipping the first hour while the band warms up."),
@@ -361,7 +361,7 @@ public enum CalorieMethods {
                     note: "Same, but only minutes at 40 %+ of heart-rate reserve count as active."),
          { e, mins, rest, p in total(e, mins, rest, p, activeFrom: 0.40) }),
         (MethodInfo(id: "kcal.hrr.1", name: "Heart-rate reserve", version: "1",
-                    note: "Wateen's model: share of heart-rate reserve × VO₂ reserve (ACSM norm for age and sex), faded in between 25 % and 50 % of reserve."),
+                    note: "Wateen's model: resting calories by Harris-Benedict, and above 30-40 % of heart-rate reserve 1.72 × reserve^2.5 of the most the body can burn (ACSM norm for age and sex)."),
          { e, mins, rest, p in
              guard let w = p.weightKg, let h = p.heightCm, e.compactMap(\.bpm).count >= 120 else { return nil }
              let m = BurnModel(restingHR: rest, maxHR: nil, age: p.age, female: p.female, weightKg: w, heightCm: h)

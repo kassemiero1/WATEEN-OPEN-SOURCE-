@@ -436,14 +436,16 @@ final class WhoopBLETransport: NSObject, ObservableObject, BandTransport, @unche
         let state = detector.evaluate(now: now, firmware: fw)
         if state != lock {
             lock = state
-            if case .locked = state, !isFake { UserDefaults.standard.set(true, forKey: "band.wasLocked") }
+            // Noting a quiet band as locked made its next history look like a new Whoop
+            // membership, and switched Wateen to listening.
+            if case .locked = state, !isFake, !UnlockWindow.recentlyUnlocked(now: now) { UserDefaults.standard.set(true, forKey: "band.wasLocked") }
         }
         if case .locked = state, case .syncing = sync {
             let n = offload.totalRecords  // the count on screen can lag half a second behind
             // Night 3: a band the Whoop app had just synced sent nothing new and
             // looked "locked". If history came through recently on this
             // firmware, silence most likely means nothing new, not a lock.
-            if let last = UnlockWindow.lastUnlocked, now.timeIntervalSince(last) < 3 * 86400 {
+            if UnlockWindow.recentlyUnlocked(now: now) {
                 if n > 0 { finishSync(records: n) } else { sync = .done(records: 0, at: now) }
             } else {
                 sync = .failed("The band didn't send history. Live heart rate still works.")
@@ -481,6 +483,7 @@ final class WhoopBLETransport: NSObject, ObservableObject, BandTransport, @unche
         lastSync = .now
         UserDefaults.standard.set(lastSync, forKey: Keys.lastSync)
         sync = .done(records: records, at: .now)
+        if records > 0 { ConnectionLog.add("oxygen byte: \(offload.oxygenSamples) of \(records) seconds") }
         onNewData?()
         // The band clears an alarm once it fires, and alarms set before pairing
         // never reached it: re-arm after every sync.
@@ -527,7 +530,8 @@ final class WhoopBLETransport: NSObject, ObservableObject, BandTransport, @unche
             // was written (membership activated): stop before any ack.
             if UserDefaults.standard.bool(forKey: "band.wasLocked") {
                 UserDefaults.standard.set(false, forKey: "band.wasLocked")
-                protectWhoopHistory(tr("the band unlocked after being locked"))
+                // An older build may have left this note on a band that was only quiet.
+                if !UnlockWindow.recentlyUnlocked() { protectWhoopHistory(tr("the band unlocked after being locked")) }
             }
             detector.sawHistoryData()
             UnlockWindow.sawUnlocked()

@@ -98,7 +98,7 @@ struct ComparisonView: View {
             let nights = store.nights()
             let need = UserDefaults.standard.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8
             // Wateen's own recovery: scored only on nights it measured, each against its own need, as Today scores it.
-            let own = RecoveryHistory.scores(nights: nights) { n in
+            let own = RecoveryHistory.scores(nights: nights, naps: { $0.isImported ? [] : NightNeed.recentNaps(before: $0, nights: nights, store: store) }) { n in
                 n.isImported ? need : NightNeed.of(n, nights: nights, base: need, store: store).total
             }
                 .filter { $0.night.source == nil }

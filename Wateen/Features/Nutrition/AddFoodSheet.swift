@@ -14,6 +14,8 @@ import WateenCore
 // type the numbers by hand. Everything lands in the same review form.
 
 struct AddFoodSheet: View {
+    /// When it was eaten, for a meal added to another time or day; nil is now.
+    var at: Date?
     let onLog: (_ name: String, _ kcal: Double, _ protein: Double?, _ carbs: Double?, _ fat: Double?, _ date: Date) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -35,7 +37,7 @@ struct AddFoodSheet: View {
                         tile("Scan", "barcode.viewfinder", Palette.activity) { route = .scan }
                         tile("Describe", "text.bubble.fill", Palette.ai) { route = .describe }
                         tile("Photo", "camera.fill", Palette.sleep) { route = .photo }
-                        tile("Manual", "square.and.pencil", Palette.nutrition) { review = Draft() }
+                        tile("Manual", "square.and.pencil", Palette.nutrition) { review = timed(Draft()) }
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -49,7 +51,7 @@ struct AddFoodSheet: View {
                 if !mine.isEmpty {
                     Section("My foods") {
                         ForEach(mine) { food in
-                            FoodRow(item: food.item) { review = Draft(item: food.item, savedID: food.persistentModelID) }
+                            FoodRow(item: food.item) { review = timed(Draft(item: food.item, savedID: food.persistentModelID)) }
                         }
                         .onDelete { idx in for i in idx { context.delete(mine[i]) } }
                     }
@@ -59,7 +61,7 @@ struct AddFoodSheet: View {
                     ForEach(FoodLibrary.categories, id: \.self) { category in
                         Section {
                             ForEach(FoodLibrary.all.filter { $0.category == category }) { item in
-                                FoodRow(item: item) { review = Draft(item: item, estimate: true) }
+                                FoodRow(item: item) { review = timed(Draft(item: item, estimate: true)) }
                             }
                         } header: {
                             Text(tr(category))
@@ -74,7 +76,7 @@ struct AddFoodSheet: View {
                     if !library.isEmpty {
                         Section {
                             ForEach(library) { item in
-                                FoodRow(item: item) { review = Draft(item: item, estimate: true) }
+                                FoodRow(item: item) { review = timed(Draft(item: item, estimate: true)) }
                             }
                         } header: {
                             Text("Foods and drinks")
@@ -92,9 +94,9 @@ struct AddFoodSheet: View {
             }
             .sheet(item: $route) { r in
                 switch r {
-                case .scan: BarcodeLookupSheet { item in route = nil; review = Draft(item: item) }
-                case .describe: DescribeMealSheet { draft in route = nil; review = draft }
-                case .photo: PhotoMealSheet { draft in route = nil; review = draft }
+                case .scan: BarcodeLookupSheet { item in route = nil; review = timed(Draft(item: item)) }
+                case .describe: DescribeMealSheet { draft in route = nil; review = timed(draft) }
+                case .photo: PhotoMealSheet { draft in route = nil; review = timed(draft) }
                 }
             }
             .navigationDestination(item: $review) { draft in
@@ -112,6 +114,12 @@ struct AddFoodSheet: View {
                 }
             }
         }
+    }
+
+    private func timed(_ d: Draft) -> Draft {
+        var d = d
+        if let at { d.date = at }
+        return d
     }
 
     private func remember(_ d: Draft) {
@@ -181,6 +189,12 @@ struct Draft: Hashable, Identifiable {
         barcode = item.barcode; brand = item.brand
         arabicServing = item.arabicServing; caffeine = item.caffeine
         self.estimate = estimate; self.savedID = savedID; base = item
+    }
+
+    /// A logged meal, to change it.
+    init(entry e: IntakeEntry) {
+        name = e.displayName; englishName = e.label
+        kcal = e.amount; protein = e.protein; carbs = e.carbs; fat = e.fat; date = e.date
     }
 
     init(estimate e: MealEstimate) {
@@ -270,6 +284,8 @@ enum MealValues {
 
 struct FoodReviewForm: View {
     @State var draft: Draft
+    /// Off when changing a logged meal.
+    var offersSave = true
     let onLog: (Draft, _ save: Bool) -> Void
     @State private var save = false
 
@@ -306,7 +322,7 @@ struct FoodReviewForm: View {
             }
             Section {
                 WDatePicker("Time", selection: $draft.date, maximum: Date.now.addingTimeInterval(60), mode: .dateAndTime)
-                if draft.savedID == nil { Toggle("Save to My foods", isOn: $save) }
+                if offersSave && draft.savedID == nil { Toggle("Save to My foods", isOn: $save) }
             }
         }
         .navigationTitle(tr(draft.estimate ? "Check the estimate" : "Log food"))
@@ -478,7 +494,7 @@ struct DescribeMealSheet: View {
         working = true; error = nil
         defer { working = false }
         do {
-            let reply = try await client.complete(system: MealEstimate.instructions + (AppLanguage.isArabic ? "\nWrite \"name\" and \"note\" in natural Saudi Arabic (e.g. \"كبسة دجاج ولبن\", \"افترضت صحن متوسط\"), not formal Arabic." : ""),
+            let reply = try await client.complete(system: MealEstimate.instructions + (AppLanguage.isArabic ? "\nWrite \"name\" and \"note\" in simple Modern Standard Arabic (e.g. \"كبسة دجاج ولبن\", \"افترضت طبقًا متوسطًا\"), not dialect." : ""),
                                                   messages: [AIMessage(role: .user, text: text)], maxTokens: 8000, effort: "low")
             guard let e = MealEstimate.parse(reply.latinDigits) else { error = "The AI's answer wasn't readable. Try again."; return }
             onEstimate(Draft(estimate: e))
@@ -564,7 +580,7 @@ struct PhotoMealSheet: View {
         defer { working = false }
         do {
             let prompt = "Estimate this meal." + (extra.isEmpty ? "" : " Note from me: \(extra)")
-            let reply = try await client.complete(system: MealEstimate.instructions + (AppLanguage.isArabic ? "\nWrite \"name\" and \"note\" in natural Saudi Arabic (e.g. \"كبسة دجاج ولبن\", \"افترضت صحن متوسط\"), not formal Arabic." : ""),
+            let reply = try await client.complete(system: MealEstimate.instructions + (AppLanguage.isArabic ? "\nWrite \"name\" and \"note\" in simple Modern Standard Arabic (e.g. \"كبسة دجاج ولبن\", \"افترضت طبقًا متوسطًا\"), not dialect." : ""),
                                                   messages: [AIMessage(role: .user, text: prompt, image: jpeg)], maxTokens: 8000, effort: "low")
             guard let e = MealEstimate.parse(reply.latinDigits) else { error = "The AI's answer wasn't readable. Try again."; return }
             onEstimate(Draft(estimate: e))

@@ -77,6 +77,15 @@ struct DialNumber: View {
     }
 }
 
+extension View {
+    /// A unit written in Arabic comes after its number from the right (175 سم);
+    /// %, °C and Latin units stay left to right.
+    func numberAndUnit(_ unit: String?) -> some View {
+        let arabic = unit?.unicodeScalars.first.map { (0x620...0x64A).contains($0.value) } ?? false
+        return environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+    }
+}
+
 /// A charcoal gradient card with Whoop's 14 pt corners.
 struct WCard<Content: View>: View {
     var padding: CGFloat = 14
@@ -165,43 +174,6 @@ struct TrendArrow: View {
 }
 
 /// The streak flame, drawn (not an emoji).
-/// WHOOP's streak flame: tall and narrow, the tip at the
-/// top, waves down both sides, widest near the round bottom.
-struct FlameShape: Shape {
-    func path(in r: CGRect) -> Path {
-        let w = r.width, h = r.height
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * w, y: r.minY + y * h) }
-        var path = Path()
-        path.move(to: p(0.48, 0))
-        path.addCurve(to: p(0.66, 0.2), control1: p(0.52, 0.06), control2: p(0.6, 0.12))
-        path.addCurve(to: p(0.71, 0.38), control1: p(0.72, 0.27), control2: p(0.74, 0.33))
-        path.addCurve(to: p(1, 0.75), control1: p(0.86, 0.46), control2: p(1, 0.58))
-        path.addCurve(to: p(0.5, 1), control1: p(1, 0.9), control2: p(0.78, 1))
-        path.addCurve(to: p(0, 0.75), control1: p(0.22, 1), control2: p(0, 0.9))
-        path.addCurve(to: p(0.22, 0.42), control1: p(0, 0.6), control2: p(0.1, 0.5))
-        path.addCurve(to: p(0.32, 0.22), control1: p(0.28, 0.38), control2: p(0.26, 0.3))
-        path.addCurve(to: p(0.48, 0), control1: p(0.38, 0.14), control2: p(0.44, 0.08))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// The inner flame: a teardrop sitting on the bottom of the outer one.
-struct InnerFlameShape: Shape {
-    func path(in r: CGRect) -> Path {
-        let w = r.width, h = r.height
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * w, y: r.minY + y * h) }
-        var path = Path()
-        path.move(to: p(0.5, 0))
-        path.addCurve(to: p(1, 0.72), control1: p(0.62, 0.22), control2: p(1, 0.42))
-        path.addCurve(to: p(0.5, 1), control1: p(1, 0.9), control2: p(0.78, 1))
-        path.addCurve(to: p(0, 0.72), control1: p(0.22, 1), control2: p(0, 0.9))
-        path.addCurve(to: p(0.5, 0), control1: p(0, 0.42), control2: p(0.38, 0.22))
-        path.closeSubpath()
-        return path
-    }
-}
-
 /// WHOOP's flame: orange (#EC7840), with a peach inner flame; grey when the streak is out.
 struct Flame: View {
     var size: CGFloat = 18

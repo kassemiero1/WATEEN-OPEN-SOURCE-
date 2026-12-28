@@ -2,25 +2,23 @@ import Foundation
 
 // MARK: - Calories burned
 //
-// Resting burn: Mifflin-St Jeor (the same equation as the calorie target),
-// spread evenly over the day.
+// Resting burn: Harris-Benedict (1918), spread evenly over the day.
 //
-// Active burn: heart-rate reserve tracks oxygen-uptake reserve during
-// exercise (Swain & Leutholtz 1997, the basis of ACSM's %HRR prescriptions),
-// so each minute adds  share of HR reserve × (VO₂max − 3.5) × weight × 5 kcal/L.
-// VO₂max is the person's own when known, else the ACSM norm for age and sex.
-// Below moderate effort heart rate also rises from posture, food, heat and
-// stress, not work, so the share is faded in between 25 % and 50 % of reserve
-// instead of counted in full.
+// Active burn: a share of the most the body can burn, (VO₂max − 3.5) × weight × 5 kcal/L.
+// VO₂max is the person's own when known, else the ACSM norm for age and sex. The share
+// comes from heart-rate reserve above the usual resting heart rate: nothing under 30 % of
+// it, faded in by 40 %, and 1.72 × reserve^2.5, never over 1. Below moderate effort heart
+// rate also rises from posture, food, heat and stress, so it counts for less than exercise
+// tables (Swain & Leutholtz 1997) would give.
 //
 // When WHOOP's own workouts have been imported, the active part is scaled by
 // the median ratio between WHOOP's calories and this model on those
 // workouts, so Wateen lands where WHOOP does for this person. Estimate.
 
 public struct BurnModel: Sendable, Equatable {
-    /// Resting calories per minute (Mifflin-St Jeor / 1440).
+    /// Resting calories per minute (Harris-Benedict / 1440).
     public let bmrPerMin: Double
-    /// Awake resting heart rate.
+    /// The usual resting heart rate, as strain counts from.
     public let restingHR: Double
     public let maxHR: Double
     /// Active kcal per minute at 100 % of heart-rate reserve (after `scale`).
@@ -28,16 +26,13 @@ public struct BurnModel: Sendable, Equatable {
     /// Personal factor from imported WHOOP workouts (1 when none).
     public let scale: Double
 
-    /// Awake resting HR sits about 5 bpm above the lowest asleep (`VO2Max.seatedOffset`).
-    public static let awakeOffset = 5.0
-
     /// - Parameters:
-    ///   - restingHR: resting HR measured asleep (the nightly / baseline value).
+    ///   - restingHR: the usual resting HR (the baseline's, not last night's).
     ///   - vo2max: ml/kg/min when known; else the norm for age and sex.
     public init(restingHR: Double, maxHR: Double?, age: Int, female: Bool, weightKg: Double, heightCm: Double,
                 vo2max: Double? = nil, scale: Double = 1) {
         bmrPerMin = Self.bmr(age: age, female: female, weightKg: weightKg, heightCm: heightCm) / 1440
-        self.restingHR = restingHR + Self.awakeOffset
+        self.restingHR = restingHR
         self.maxHR = max(maxHR ?? HeartZones.ageMax(age: age), self.restingHR + 40)
         let vo2 = vo2max ?? Self.normVO2max(age: age, female: female)
         self.scale = scale
@@ -45,7 +40,8 @@ public struct BurnModel: Sendable, Equatable {
     }
 
     public static func bmr(age: Int, female: Bool, weightKg: Double, heightCm: Double) -> Double {
-        10 * weightKg + 6.25 * heightCm - 5 * Double(age) + (female ? -161 : 5)
+        female ? 655.0955 + 9.5634 * weightKg + 1.8496 * heightCm - 4.6756 * Double(age)
+            : 66.473 + 13.7516 * weightKg + 5.0033 * heightCm - 6.755 * Double(age)
     }
 
     /// ACSM's median VO₂max by age and sex, as a straight line (ml/kg/min).
@@ -59,10 +55,9 @@ public struct BurnModel: Sendable, Equatable {
         min(1, max(0, (hr - restingHR) / (maxHR - restingHR)))
     }
 
-    /// How much of a reserve share counts as work: none below 25 %, all of it from 50 %.
+    /// The share of the most the body can burn, for a share of heart-rate reserve.
     public static func effort(_ f: Double) -> Double {
-        let t = min(1, max(0, (f - 0.25) / 0.25))
-        return f * t * t * (3 - 2 * t)
+        min(1, 1.72 * min(1, max(0, (f - 0.3) / 0.1)) * pow(max(0, f), 2.5))
     }
 
     public func activePerMin(hr: Double) -> Double { perReserve * Self.effort(share(hr)) }
@@ -73,15 +68,19 @@ public struct BurnModel: Sendable, Equatable {
         ((bmrPerMin + activePerMin(hr: avgHR)) * minutes).rounded()
     }
 
+    /// How far the model reads under a workout's calories when it only has the average heart rate:
+    /// an average hides the hard minutes, and WHOOP's averages sit about 4 beats under the band's.
+    static let averageGap = 1.2
+
     /// The same model, scaled to WHOOP's calories on imported workouts.
-    /// Needs 3+ workouts of 10+ minutes at moderate effort; the factor is kept within 0.5-1.5.
+    /// Needs 3+ workouts of 10+ minutes at 40 % of reserve or more; the factor is kept within 0.5-1.5.
     public func calibrated(to workouts: [WhoopWorkout]) -> BurnModel {
         let ratios: [Double] = workouts.compactMap { w in
             guard let kcal = w.kcal, let hr = w.avgHR,
                   let mins = w.durationMin ?? w.end.map({ $0.timeIntervalSince(w.start) / 60 }), mins >= 10 else { return nil }
-            let predicted = activePerMin(hr: hr) / scale * mins
+            let predicted = activePerMin(hr: hr) / scale * mins * Self.averageGap
             let observed = kcal - bmrPerMin * mins
-            guard share(hr) >= 0.3, predicted > 20, observed > 0 else { return nil }
+            guard share(hr) >= 0.4, predicted > 20, observed > 0 else { return nil }
             return observed / predicted
         }
         guard ratios.count >= 3 else { return self }
@@ -97,7 +96,7 @@ public struct BurnModel: Sendable, Equatable {
     }
 }
 
-public struct EnergyBurn: Sendable, Equatable {
+public struct EnergyBurn: Sendable, Equatable, Codable {
     /// Calories above resting, from heart rate.
     public let activeKcal: Double
     /// Resting calories so far today.
@@ -120,7 +119,8 @@ public struct EnergyBurn: Sendable, Equatable {
             active += model.activePerMin(hr: hr) * minutes
         }
         activeKcal = active.rounded()
-        restingKcal = (model.bmrPerMin * 1440 * min(1, max(0, elapsed / 86400))).rounded()
+        // A day runs from falling asleep to falling asleep, so it can be longer than 24 hours.
+        restingKcal = (model.bmrPerMin * 1440 * min(2, max(0, elapsed / 86400))).rounded()
     }
 
     public init(epochs: [Epoch], elapsed: TimeInterval, restingHR: Double, age: Int, female: Bool,

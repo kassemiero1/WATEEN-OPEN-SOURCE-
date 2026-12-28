@@ -43,6 +43,60 @@ extension Array where Element == IntakeEntry {
     }
 }
 
+// MARK: - Days, and meals eaten before (Meals.kt on Android)
+
+extension Date {
+    var minuteOfDay: Int { let c = Fmt.calendar.dateComponents([.hour, .minute], from: self); return (c.hour ?? 0) * 60 + (c.minute ?? 0) }
+}
+
+/// A meal eaten before, to log again in one tap.
+struct MealAgain: Identifiable {
+    let meal: IntakeEntry
+    let caffeine: Double?
+    let times: Int
+    var id: String { meal.label }
+}
+
+/// Calories and protein of one day.
+struct FoodDay {
+    let day: Date
+    let kcal: Double
+    let protein: Double
+
+    /// The first letter of a weekday: "W", "أ".
+    static func letter(_ name: String) -> String { String(name.hasPrefix("ال") ? name.dropFirst(2).prefix(1) : name.prefix(1)) }
+}
+
+extension Array where Element == IntakeEntry {
+    /// What was logged on the day that starts at `day`.
+    func on(_ day: Date) -> [IntakeEntry] {
+        let end = Fmt.calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
+        return filter { $0.date >= day && $0.date < end }
+    }
+
+    /// The meals logged most over the last 30 days, each as it was last logged.
+    func again(now: Date, most: Int = 6) -> [MealAgain] {
+        let recent = filter { $0.date > now.addingTimeInterval(-30 * 86_400) && $0.date <= now }
+        let groups = Dictionary(grouping: recent.filter { $0.kind == .meal && $0.label != "Meal" }) { $0.label.trimmingCharacters(in: .whitespaces).lowercased() }
+        let all = groups.values.compactMap { same -> MealAgain? in
+            guard let last = same.max(by: { $0.date < $1.date }) else { return nil }
+            let drink = recent.first { $0.kind == .caffeine && $0.date == last.date && $0.label == last.label }
+            return MealAgain(meal: last, caffeine: drink?.amount, times: same.count)
+        }
+        return [MealAgain](all.sorted { ($0.times, $0.meal.date) > ($1.times, $1.meal.date) }.prefix(most))
+    }
+
+    /// Calories and protein for the seven days ending on `last`, oldest first.
+    func week(endingOn last: Date) -> [FoodDay] {
+        let cal = Fmt.calendar
+        return (0..<7).reversed().map { b in
+            let d = cal.date(byAdding: .day, value: -b, to: last)!
+            let meals = on(d).filter { $0.kind == .meal }
+            return FoodDay(day: d, kcal: meals.reduce(0) { $0 + $1.amount }, protein: meals.reduce(0) { $0 + ($1.protein ?? 0) })
+        }
+    }
+}
+
 // MARK: - Names in the app's language
 
 extension IntakeEntry {

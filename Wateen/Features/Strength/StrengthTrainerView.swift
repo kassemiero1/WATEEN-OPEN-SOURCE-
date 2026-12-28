@@ -239,7 +239,8 @@ struct StrengthProgressTab: View {
                         }
                     }
                     .chartScrub($scrub)
-                    .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 2)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+                    .chartYAxis { numberAxis() }
+                    .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 2)) { v in AxisValueLabel { if let d = v.as(Date.self) { Text(Fmt.format(d, .dateTime.day().month(.abbreviated))) } } } }
                     .frame(height: 170)
                     .accessibilityLabel(tr("Weekly volume"))
                 }

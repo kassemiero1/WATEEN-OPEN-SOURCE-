@@ -10,7 +10,7 @@ Only the latest commit on `main` is looked after.
 
 ## Worth knowing
 
-- API keys are kept in the iPhone's Keychain, on this device only.
+- API keys are kept in the iPhone's Keychain, on this device only. On Android they're encrypted with a key from the Android Keystore.
 - Backups are unencrypted zip files.
 - The optional Claude connector link contains a private key. Anyone who has the link can read the last 90 days you synced. Change the key if it leaks.
 - The band protocol is unofficial.

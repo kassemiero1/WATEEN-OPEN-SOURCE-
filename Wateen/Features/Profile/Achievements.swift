@@ -117,7 +117,7 @@ final class Achievements: ObservableObject {
         // Badges: the day of each time it happened, oldest first.
         let day = { (d: Date) in cal.startOfDay(for: d) }
         let scored = nights.enumerated()
-            .map { i, n in (day: day(n.outOfBed), score: SleepScore(night: n, previous: Array(nights[..<i].suffix(4)), needHours: need)) }
+            .map { i, n in (day: day(n.outOfBed), score: SleepScore(night: n, previous: Array(nights[..<i].suffix(8)), needHours: need)) }
             .sorted { $0.day < $1.day }
         let sortedDays = days.sorted { $0.day < $1.day }
         func consecutive(_ a: Date, _ b: Date) -> Bool { cal.dateComponents([.day], from: a, to: b).day == 1 }

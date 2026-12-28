@@ -199,6 +199,8 @@ struct StrainRecoveryGuide: View {
         .chartScrub($scrub)
         .chartXScale(domain: 0...100)
         .chartYScale(domain: 0...21)
+        .chartXAxis { numberAxis(.automatic(desiredCount: 5)) }
+        .chartYAxis { numberAxis(.automatic(desiredCount: 5)) }
         .chartXAxisLabel(tr("Recovery %"))
         .chartYAxisLabel(tr("Strain"))
         .frame(height: 200)

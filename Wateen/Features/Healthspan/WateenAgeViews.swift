@@ -48,65 +48,14 @@ extension HealthspanInput {
     }
 }
 
-private func gapText(_ gap: Double) -> String {
+func gapText(_ gap: Double) -> String {
     if abs(gap) < 0.25 { return tr("Same as your age") }
     return gap < 0 ? tr("%@ years younger", Fmt.decimal(abs(gap))) : tr("%@ years older", Fmt.decimal(abs(gap)))
 }
 
-private func paceTitle(_ b: PaceBand) -> String {
-    switch b {
-    case .reversing: tr("Reversing")
-    case .slowing: tr("Slowing")
-    case .steady: tr("Steady")
-    case .accelerated: tr("Faster")
-    }
-}
-
-private func paceNote(_ b: PaceBand) -> String {
-    switch b {
-    case .reversing: tr("Your last 30 days are turning your Wateen Age back.")
-    case .slowing: tr("You're aging slower than the calendar.")
-    case .steady: tr("You're aging at the same speed as the calendar.")
-    case .accelerated: tr("Your last 30 days are aging you faster than the calendar.")
-    }
-}
-
 // MARK: Card
 
-/// Health tab card. Tap opens the detail page.
-struct WateenAgeCard: View {
-    @ObservedObject private var model = HealthspanModel.shared
-
-    var body: some View {
-        NavigationLink {
-            WateenAgeDetailView()
-        } label: {
-            VStack(spacing: Spacing.s) {
-                Card {
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        HStack {
-                            CardTitle(title: "Wateen Age", symbol: "hourglass", color: Palette.ai)
-                            Spacer()
-                            ClaimChip(kind: .estimate)
-                            Image(systemName: "chevron.forward").font(.w(.footnote, .semibold)).foregroundStyle(.wText3)
-                        }
-                        if let a = model.age {
-                            AgeHero(result: a, compact: true)
-                        } else {
-                            LockedAge(days: model.dataDays)
-                        }
-                    }
-                }
-                if let v = model.vo2 { VO2Summary(vo2: v, profile: model.profile) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .task { await model.refresh() }
-    }
-}
-
-private struct LockedAge: View {
+struct LockedAge: View {
     let days: Int
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -119,149 +68,7 @@ private struct LockedAge: View {
     }
 }
 
-private struct AgeHero: View {
-    let result: WateenAgeResult
-    var compact = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Fmt.decimal(result.age).displayDigits)
-                    .font(.wNum(compact ? 52 : 60, .bold)).monospacedDigit()
-                    .foregroundStyle(CategoryGradient.horizontal(CategoryGradient.ai))
-                Text(compact ? tr("years") : tr("± %@ years", Fmt.decimal(result.range)))
-                    .font(.w(.headline)).foregroundStyle(.wText2)
-            }
-            .accessibilityElement(children: .combine)
-            Text(verbatim: "\(tr("Your age: %lld", result.chronological)) · \(gapText(result.gap))")
-                .font(.w(.subheadline)).foregroundStyle(.wText2)
-            AgeRuler(result: result).padding(.top, 6)
-            PaceRow(pace: result.pace, days: result.days)
-        }
-    }
-}
-
-/// WHOOP-115: PACE OF AGING, Slow ... value ... Fast over a row of ticks from -1.0x to 3.0x,
-/// the tick at the value tall and bright.
-private struct PaceGauge: View {
-    let pace: Double?
-    let days: Int
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Pace of Aging").homeCaps(13)
-            if let pace {
-                let x = min(1, max(0, (pace + 1) / 4))
-                ZStack {
-                    HStack {
-                        Label { Text("Slow") } icon: { Image(systemName: "tortoise") }.font(.w(15)).foregroundStyle(.wText2)
-                        Spacer()
-                        Label { Text("Fast") } icon: { Image(systemName: "hare") }.labelStyle(TrailingIcon()).font(.w(15)).foregroundStyle(.wText2)
-                    }
-                    Text(tr("%@x", Fmt.decimal(pace, 1)).displayDigits).font(.wNum(24, .bold)).monospacedDigit().foregroundStyle(.wText)
-                }
-                Canvas { c, sz in
-                    let n = 61
-                    let sel = Int((x * Double(n - 1)).rounded())
-                    for i in 0..<n {
-                        let px = sz.width * CGFloat(i) / CGFloat(n - 1)
-                        let on = i == sel
-                        let h: CGFloat = on ? sz.height : sz.height * 0.6
-                        c.fill(Path(CGRect(x: px - (on ? 1.5 : 0.75), y: (sz.height - h) / 2, width: on ? 3 : 1.5, height: h)),
-                               with: .color(on ? Palette.textPrimary : Palette.textSecondary.opacity(abs(i - sel) < 4 ? 0.9 : 0.45)))
-                    }
-                }
-                .frame(height: 40)
-                .environment(\.layoutDirection, .leftToRight)
-                HStack {
-                    Text(verbatim: "-1.0x"); Spacer(); Text(verbatim: "1.0x"); Spacer(); Text(verbatim: "3.0x")
-                }
-                .font(.w(13, .semibold)).foregroundStyle(.wText3)
-                .environment(\.layoutDirection, .leftToRight)
-                Text(paceNote(PaceBand(pace))).font(.w(15)).foregroundStyle(.wText2).padding(.top, 4)
-            } else {
-                Text(tr("Unlocks after %lld days of data (%lld so far).", WateenAge.paceMinDays, days))
-                    .font(.w(15)).foregroundStyle(.wText2)
-            }
-        }
-        .padding(22)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private struct TrailingIcon: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 6) { configuration.title; configuration.icon }
-        }
-    }
-}
-
-/// Real age (line) and Wateen Age (dot) with its range on one ruler.
-private struct AgeRuler: View {
-    let result: WateenAgeResult
-    var body: some View {
-        let lo = Double(result.chronological - 8), hi = Double(result.chronological + 8)
-        let p = { (x: Double) in (min(hi, max(lo, x)) - lo) / (hi - lo) }
-        VStack(spacing: 4) {
-            GeometryReader { g in
-                let w = g.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.wTrack).frame(height: 6)
-                    Capsule().fill(CategoryGradient.horizontal(CategoryGradient.ai)).opacity(0.35)
-                        .frame(width: max(6, w * (p(result.age + result.range) - p(result.age - result.range))), height: 6)
-                        .offset(x: w * p(result.age - result.range))
-                    Rectangle().fill(.wText).frame(width: 2, height: 22).offset(x: w * p(Double(result.chronological)) - 1)
-                    Circle().fill(CategoryGradient.horizontal(CategoryGradient.ai)).frame(width: 20, height: 20)
-                        .overlay(Circle().stroke(.wSurface, lineWidth: 3))
-                        .offset(x: w * p(result.age) - 10)
-                }
-                .frame(height: 22)
-            }
-            .frame(height: 22)
-            HStack {
-                ForEach([-8, -4, 0, 4, 8], id: \.self) { d in
-                    Text(Fmt.number(result.chronological + d).displayDigits).font(.w(.caption2)).foregroundStyle(.wText3)
-                    if d != 8 { Spacer() }
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-private struct PaceRow: View {
-    let pace: Double?
-    let days: Int
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(tr("Pace of Aging")).font(.w(.subheadline, .semibold))
-                Spacer()
-                if let pace { Text(tr("%@×", Fmt.decimal(pace, 2))).font(.w(.subheadline, .bold)).monospacedDigit() }
-            }
-            if let pace {
-                let band = PaceBand(pace)
-                let all: [PaceBand] = [.reversing, .slowing, .steady, .accelerated]
-                HStack(spacing: 3) {
-                    ForEach(all, id: \.self) { b in
-                        VStack(spacing: 4) {
-                            Capsule().fill(b == band ? AnyShapeStyle(CategoryGradient.horizontal(CategoryGradient.ai)) : AnyShapeStyle(Palette.track)).frame(height: 8)
-                            Text(paceTitle(b)).font(.caption2.weight(b == band ? .bold : .regular))
-                                .foregroundStyle(b == band ? Palette.textPrimary : Palette.textTertiary)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(tr("Pace of Aging")) \(Fmt.decimal(pace, 2)), \(paceTitle(band))")
-            } else {
-                Text(tr("Unlocks after %lld days of data (%lld so far).", WateenAge.paceMinDays, days))
-                    .font(.w(.caption)).foregroundStyle(.wText3)
-            }
-        }
-        .padding(.top, 8)
-    }
-}
-
-private struct VO2Summary: View {
+struct VO2Summary: View {
     let vo2: VO2Estimate
     let profile: HealthspanProfile
     var body: some View {
@@ -291,143 +98,13 @@ private struct VO2Summary: View {
     }
 }
 
-// MARK: Detail page
+// MARK: Pieces of the page (WateenAgePage.swift)
 
-struct WateenAgeDetailView: View {
+struct AgeWhatIf: View {
     @ObservedObject private var model = HealthspanModel.shared
-    @State private var open: HealthspanInput?
     @State private var tryValues: [HealthspanInput: Double] = [:]
-    @State private var addingTest = false
-    @AppStorage(HealthspanKey.leanMassPct) private var leanPct = 0.0
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack {
-                    AgeOrb(size: 230)
-                    if let a = model.age {
-                        VStack(spacing: 2) {
-                            Text(Fmt.decimal(a.age).displayDigits).font(.wNum(54, .bold)).monospacedDigit().foregroundStyle(.white)
-                            Text("Wateen Age").homeCaps(12, color: .white)
-                            Text(gapText(a.gap)).font(.w(14, .medium)).foregroundStyle(.white.opacity(0.85)).padding(.top, 4)
-                        }
-                        .accessibilityElement(children: .combine)
-                    } else {
-                        Image(systemName: "lock.fill").font(.w(30)).foregroundStyle(.white.opacity(0.85)).accessibilityHidden(true)
-                    }
-                }
-                .frame(maxWidth: .infinity).padding(.top, 20)
-
-                if let a = model.age {
-                    HStack {
-                        ClaimChip(kind: .estimate)
-                        Spacer()
-                        Text(tr("From %lld days of data", a.days)).font(.w(.footnote)).foregroundStyle(.wText2)
-                    }
-                    .padding(.top, 24)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(verbatim: "\(tr("Your age: %lld", a.chronological)) · \(tr("± %@ years", Fmt.decimal(a.range)))")
-                            .font(.w(15)).foregroundStyle(.wText2)
-                        AgeRuler(result: a)
-                    }
-                    .padding(20).background(WCardFill(), in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.top, 12)
-                    PaceGauge(pace: a.pace, days: a.days).padding(.top, 12)
-                } else {
-                    LockedAge(days: model.dataDays)
-                        .padding(20).background(WCardFill(), in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.top, 24)
-                }
-
-                if let a = model.age {
-                    contributions(a).padding(.top, 12)
-                    whatIf.padding(.top, 12)
-                }
-
-                explainer("What is Wateen Age?", [
-                    "Wateen Age shows how your body is aging, from your sleep, activity and fitness over the last six months. Because it looks at six months, it moves slowly: you'll usually see a change after a few weeks of new habits.",
-                    "A Wateen Age equal to your real age means you're meeting the guidelines for good long-term health.",
-                ])
-                explainer("Wateen Age explained", [
-                    "Younger (lower than your real age): you're doing better than the guidelines for good long-term health.",
-                    "On track (the same as your real age): you're meeting the guidelines for good long-term health.",
-                    "Older (higher than your real age): you're not meeting the guidelines yet. Work on the habits that add the most years in What changes your age.",
-                ])
-                explainer("Track progress", [
-                    "The biggest changes come from keeping healthy habits for several weeks, not a few days.",
-                    "Your Wateen Age rises with your real age. Watch the gap between the two to see your habits working.",
-                ])
-                explainer("What is Pace of Aging?", [
-                    "Pace of Aging is how fast your Wateen Age is changing, on a scale from -1.0x to 3.0x, like a speedometer for your Wateen Age.",
-                    "It uses your last 30 days, so it reacts to new habits sooner than Wateen Age does.",
-                ])
-                explainer("Pace of Aging explained", [
-                    "Faster (more than 1.1x): your Wateen Age is rising faster than your real age.",
-                    "Steady (0.9x to 1.1x): your Wateen Age is rising at the same speed as your real age.",
-                    "Slowing (0x to 0.9x): your Wateen Age is rising slower than your real age.",
-                    "Reversing (less than 0x): your Wateen Age is going down even as your real age goes up.",
-                ])
-
-                vo2Section.padding(.top, 34)
-                leanSection.padding(.top, 12)
-                aboutSection.padding(.top, 12)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 40)
-        }
-        .whoopPage()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Text("Wateen Age").homeCaps(15) } }
-        .task { await model.refresh() }
-        .refreshable { await model.refresh(force: true) }
-        .sheet(isPresented: $addingTest) { VO2TestSheet { Task { await model.refresh(force: true) } } }
-        .onChange(of: leanPct) { Task { await model.refresh(force: true) } }
-    }
-
-    private func explainer(_ title: String, _ paragraphs: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(tr(title)).font(.w(26, .medium)).foregroundStyle(.wText)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(paragraphs, id: \.self) { Text(tr($0)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true) }
-        }
-        .padding(.top, 40)
-    }
-
-    private func contributions(_ a: WateenAgeResult) -> some View {
-        let mx = max(1, a.contributions.map { abs($0.years) }.max() ?? 1)
-        return WhoopBox {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("What changes your age").homeCaps(13).padding(.bottom, 8)
-                ForEach(a.contributions) { c in
-                    Button { withAnimation(.snappy) { open = open == c.input ? nil : c.input } } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: Spacing.xs) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(tr(c.input.title)).font(.w(.subheadline))
-                                    Text(verbatim: "\(c.input.format(c.value)) · \(tr("Target %@", c.input.format(c.target)))")
-                                        .font(.w(.caption)).foregroundStyle(.wText3)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                DivergingBar(years: c.years, max: mx).frame(width: 90)
-                                Text(verbatim: "\(c.years < 0 ? "−" : "+")\(Fmt.decimal(abs(c.years)))".displayDigits)
-                                    .font(.w(.subheadline, .semibold)).monospacedDigit()
-                                    .foregroundStyle(c.years < 0 ? Palette.recovery : Palette.sleep)
-                                    .frame(width: 48, alignment: .trailing)
-                            }
-                            if open == c.input {
-                                Text(tr(c.input.why)).font(.w(.caption)).foregroundStyle(.wText2)
-                                Text(c.input.source).font(.w(.caption2)).foregroundStyle(.wText3)
-                            }
-                        }
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(tr(c.input.title)), \(c.input.format(c.value)), \(c.years < 0 ? tr("%@ years younger", Fmt.decimal(abs(c.years))) : tr("%@ years older", Fmt.decimal(abs(c.years))))")
-                    if c.id != a.contributions.last?.id { Divider().overlay(.wSeparator) }
-                }
-                Text(tr("Tap a row to see why it counts and the study behind it.")).font(.w(.caption)).foregroundStyle(.wText3).padding(.top, 6)
-            }
-        }
-    }
+    var body: some View { whatIf }
 
     private var whatIf: some View {
         let sliders: [(HealthspanInput, ClosedRange<Double>, Double)] = [
@@ -479,6 +156,15 @@ struct WateenAgeDetailView: View {
         for (k, v) in tryValues { a.values[k] = v }
         return WateenAge.score(a, profile: model.profile, vo2Error: model.vo2?.error ?? 5)
     }
+}
+
+struct AgeVO2Section: View {
+    @ObservedObject private var model = HealthspanModel.shared
+    @State private var addingTest = false
+
+    var body: some View {
+        vo2Section.sheet(isPresented: $addingTest) { VO2TestSheet { Task { await model.refresh(force: true) } } }
+    }
 
     private var vo2Section: some View {
         WhoopBox {
@@ -528,21 +214,81 @@ struct WateenAgeDetailView: View {
             }
         }
     }
+}
 
-    private var leanSection: some View {
-        WhoopBox {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                HStack {
-                    Text(tr("Lean body mass")).font(.w(.headline))
-                    Spacer()
-                    Text(leanPct > 0 ? tr("%@%%", Fmt.number(leanPct)) : tr("Not set")).foregroundStyle(.wText2).monospacedDigit()
-                }
-                Text(tr("Optional. The share of your weight that isn't fat, from a body-composition scale. Left out of Wateen Age until you set it."))
-                    .font(.w(.caption)).foregroundStyle(.wText3)
+/// Under the Lean body mass row.
+struct AgeLeanMass: View {
+    @AppStorage(HealthspanKey.leanMassPct) private var leanPct = 0.0
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("Optional. The share of your weight that isn't fat, from a body-composition scale. Left out of Wateen Age until you set it."))
+                .font(.w(13)).foregroundStyle(.wText3).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Text(leanPct > 0 ? tr("%@%%", Fmt.number(leanPct)) : tr("Not set")).font(.w(16, .semibold)).foregroundStyle(.wText).monospacedDigit()
+                Spacer()
+                if leanPct > 0 { Button(tr("Clear")) { leanPct = 0 }.font(.w(15)).tint(.wBrand) }
                 Stepper(tr("Lean body mass"), value: $leanPct, in: 0...95, step: 1).labelsHidden()
-                if leanPct > 0 { Button(tr("Clear")) { leanPct = 0 }.font(.w(.subheadline)).tint(.wBrand) }
             }
         }
+        .padding(.top, 4)
+    }
+}
+
+/// What the page means and how it's worked out, behind its (i).
+struct AgeInfoSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var intro = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Button { intro = true } label: { Label(tr("Replay the introduction"), systemImage: "play.circle").font(.w(16, .semibold)) }
+                        .tint(.wBrand).padding(.top, 20)
+                    explainer("What is Wateen Age?", [
+                        "Wateen Age shows how your body is aging, from your sleep, activity and fitness over the last six months. Because it looks at six months, it moves slowly: you'll usually see a change after a few weeks of new habits.",
+                        "A Wateen Age equal to your real age means you're meeting the guidelines for good long-term health.",
+                    ])
+                    explainer("Wateen Age explained", [
+                        "Younger (lower than your real age): you're doing better than the guidelines for good long-term health.",
+                        "On track (the same as your real age): you're meeting the guidelines for good long-term health.",
+                        "Older (higher than your real age): you're not meeting the guidelines yet. Start with the habits marked in orange: they add the most years.",
+                    ])
+                    explainer("Track progress", [
+                        "The biggest changes come from keeping healthy habits for several weeks, not a few days.",
+                        "Your Wateen Age rises with your real age. Watch the gap between the two to see your habits working.",
+                    ])
+                    explainer("What is Pace of Aging?", [
+                        "Pace of Aging is how fast your Wateen Age is changing, on a scale from -1.0x to 3.0x, like a speedometer for your Wateen Age.",
+                        "It uses your last 30 days, so it reacts to new habits sooner than Wateen Age does.",
+                    ])
+                    explainer("Pace of Aging explained", [
+                        "Faster (more than 1.1x): your Wateen Age is rising faster than your real age.",
+                        "Steady (0.9x to 1.1x): your Wateen Age is rising at the same speed as your real age.",
+                        "Slowing (0x to 0.9x): your Wateen Age is rising slower than your real age.",
+                        "Reversing (less than 0x): your Wateen Age is going down even as your real age goes up.",
+                    ])
+                    aboutSection.padding(.top, 34)
+                }
+                .padding(.horizontal, 20).padding(.bottom, 40)
+            }
+            .whoopPage()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Text("Wateen Age").homeCaps(15) }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
+            }
+            .fullScreenCover(isPresented: $intro) { IntroView(set: .wa) }
+        }
+    }
+
+    private func explainer(_ title: String, _ paragraphs: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr(title)).font(.w(26, .medium)).foregroundStyle(.wText)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(paragraphs, id: \.self) { Text(tr($0)).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(.top, 40)
     }
 
     private var aboutSection: some View {
@@ -576,28 +322,6 @@ private struct WhoopBox<Content: View>: View {
         content.frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
             .background(WCardFill(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
-private struct DivergingBar: View {
-    let years: Double
-    let max: Double
-    var body: some View {
-        GeometryReader { g in
-            let half = g.size.width / 2
-            let w = Swift.max(4, half * Swift.min(1, abs(years) / max))
-            ZStack(alignment: .leading) {
-                Capsule().fill(.wTrack)
-                Capsule().fill(years < 0 ? Palette.recovery : Palette.sleep)
-                    .frame(width: w)
-                    .offset(x: years < 0 ? half - w : half)
-                Rectangle().fill(.wText3).frame(width: 1, height: 14).offset(x: half, y: 0)
-            }
-            .frame(height: 8)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 16)
-        .accessibilityHidden(true)
     }
 }
 

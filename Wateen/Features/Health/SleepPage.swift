@@ -20,7 +20,7 @@ enum SleepNumbers {
 
     /// Last night's sleep score (same inputs as the Sleep score card has always used).
     @MainActor static func score(_ i: BandInsights) -> SleepScore? {
-        i.night.map { SleepScore(night: $0, previous: Array(i.recentNights.dropLast()), needHours: need(i)) }
+        i.night.map { SleepScore(night: $0, previous: Array(i.recentNights.dropLast()), needHours: need(i), naps: i.nightNaps) }
     }
 
     /// Percent shown in the Sleep ring, 0-100.
@@ -106,6 +106,8 @@ struct SleepDetail: Sendable {
         return high + medium + low > 0 ? (high, medium, low) : nil
     }
 
+    static func highPct(_ s: (high: Double, medium: Double, low: Double)) -> Double { s.high / max(1, s.high + s.medium + s.low) * 100 }
+
     static func load(night: SleepNight?, nights: [SleepNight], baseNeed: Double, todayNeed: Double,
                                  restingHR: Double?, lnRMSSD: Double?, now: Date) -> SleepDetail {
         let store = BandStore.shared
@@ -139,7 +141,7 @@ struct SleepDetail: Sendable {
             }
             let before = all.filter { $0.outOfBed < n.outOfBed }
             let need = back == 0 ? todayNeed : NightNeed.of(n, nights: all, base: baseNeed, store: store, calendar: cal).total
-            let s = SleepScore(night: n, previous: Array(before.suffix(4)), needHours: need)
+            let s = SleepScore(night: n, previous: Array(before.suffix(8)), needHours: need, naps: NightNeed.recentNaps(before: n, nights: all, store: store))
             var row = SleepWeekDay(day: day, night: n, score: s.score, hoursPct: s.hours, need: need,
                                    consistency: s.regularity, debt: SleepDebt.hours(nights: [n], needHours: baseNeed, count: 1))
             if n.source == nil, let b = lnRMSSD {
@@ -162,6 +164,7 @@ struct SleepView: View {
     @ObservedObject private var insights = BandInsights.shared
     @State private var detail = SleepDetail()
     @State private var info: SleepInfo?
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     private var night: SleepNight? { past.map { $0.night } ?? insights.night }
     private var need: Double { past.map { $0.sleepNeed ?? SleepNumbers.baseNeed } ?? SleepNumbers.need(insights) }
@@ -175,46 +178,11 @@ struct SleepView: View {
         let night = self.night
         let score = past.map { $0.sleepScore } ?? SleepNumbers.score(insights)
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                SleepRing(score: score?.score).frame(maxWidth: .infinity).padding(.top, 8)
-                contributors(score: score, night: night).padding(.top, 30)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Last Night's Sleep").font(.w(26, .semibold)).foregroundStyle(.wText)
-                        .accessibilityAddTraits(.isHeader)
-                    if past == nil {
-                        Text("Today vs. prior 30 days").font(.w(15)).foregroundStyle(.wText)
-                    } else {
-                        Text(tr("%@ vs. prior 30 days", dayTitle)).font(.w(15)).foregroundStyle(.wText)
-                    }
-                }
-                .padding(.top, 34).padding(.horizontal, 8)
-
-                if let night {
-                    HoursOfSleepCard(night: night, prior: prior, hr: detail.hr, info: $info).padding(.top, 16)
-                    HoursNeededCard(night: night, need: need, parts: needParts, pct: score?.hours,
-                                    avgPct: avg(detail.week.dropLast().compactMap(\.hoursPct)), info: $info)
-                        .padding(.top, 16)
-                    ConsistencyCard(week: detail.week, value: score?.regularity,
-                                    avg: avg(detail.week.dropLast().compactMap(\.consistency)), info: $info)
-                        .padding(.top, 16)
-                    EfficiencyCard(night: night, avg: avg(prior.map { $0.efficiency * 100 }), info: $info).padding(.top, 16)
-                    SleepStressCard(night: night, points: detail.stress, ready: insights.baseline.lnRMSSD != nil,
-                                    avg: avg(detail.week.dropLast().compactMap { $0.stress.map { highPct($0) } }), info: $info)
-                        .padding(.top, 16)
-                } else {
-                    PendingNote(text: "Wear the band tonight. After the first night you'll see stages and time asleep. Patterns need about two weeks.")
-                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .padding(.top, 16)
-                }
-
-                if detail.week.contains(where: { $0.night != nil }) {
-                    WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
-                    SleepWeeklyTrends(week: detail.week).padding(.top, 10)
-                }
-
-                if past == nil { moreFromWateen(night: night).padding(.top, 34) }
+            Group {
+                if newDesign {
+                    AnyView(NewSleep(insights: insights, past: past, night: night, score: score, need: need, parts: needParts,
+                                     prior: prior, detail: detail, info: $info))
+                } else { AnyView(earlier(night: night, score: score)) }
             }
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
@@ -226,8 +194,59 @@ struct SleepView: View {
         .modifier(SleepGuideButton(share: past == nil))
         .sheet(item: $info) { SleepInfoSheet(info: $0) }
         .pageCoach(.sleep, past: past)
+        .featureIntro(.sl)
         .onAppear { if past == nil { insights.refresh() } }
         .task(id: night?.outOfBed) { await load() }
+    }
+
+    /// The page before the new design (Settings > App settings > New design).
+    private func earlier(night: SleepNight?, score: SleepScore?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NavigationLink { TrendsView(metric: .sleepScore, period: .month) } label: {
+                SleepRing(score: score?.score).frame(maxWidth: .infinity).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(tr("Trend view"))
+            .padding(.top, 8)
+            contributors(score: score, night: night).padding(.top, 30)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Last Night's Sleep").font(.w(26, .semibold)).foregroundStyle(.wText)
+                    .accessibilityAddTraits(.isHeader)
+                if past == nil {
+                    Text("Today vs. prior 30 days").font(.w(15)).foregroundStyle(.wText)
+                } else {
+                    Text(tr("%@ vs. prior 30 days", dayTitle)).font(.w(15)).foregroundStyle(.wText)
+                }
+            }
+            .padding(.top, 34).padding(.horizontal, 8)
+
+            if let night {
+                HoursOfSleepCard(night: night, prior: prior, hr: detail.hr, info: $info).padding(.top, 16)
+                HoursNeededCard(night: night, need: need, parts: needParts, pct: score?.hours,
+                                avgPct: avg(detail.week.dropLast().compactMap(\.hoursPct)), info: $info)
+                    .padding(.top, 16)
+                ConsistencyCard(week: detail.week, value: score?.regularity,
+                                avg: avg(detail.week.dropLast().compactMap(\.consistency)), info: $info)
+                    .padding(.top, 16)
+                EfficiencyCard(night: night, avg: avg(prior.map { $0.efficiency * 100 }), info: $info).padding(.top, 16)
+                SleepStressCard(night: night, points: detail.stress, ready: insights.baseline.lnRMSSD != nil,
+                                avg: avg(detail.week.dropLast().compactMap { $0.stress.map { highPct($0) } }), info: $info)
+                    .padding(.top, 16)
+            } else {
+                PendingNote(text: "Wear the band tonight. After the first night you'll see stages and time asleep. Patterns need about two weeks.")
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.top, 16)
+            }
+
+            if detail.week.contains(where: { $0.night != nil }) {
+                WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
+                SleepWeeklyTrends(week: detail.week).padding(.top, 10)
+            }
+
+            if past == nil { moreFromWateen(night: night).padding(.top, 34) }
+        }
     }
 
     /// The 30 nights before the one on show.
@@ -240,16 +259,8 @@ struct SleepView: View {
     }
     @State private var storedNights: [SleepNight] = []
 
-    /// Skin temperature against your normal, or the reading until there's a baseline.
-    /// Live-only nights can't be trusted for temperature, so it's hidden there.
-    private var skinTempText: String? {
-        guard insights.night?.liveOnly != true, let t = insights.night?.skinTemp else { return nil }
-        guard let base = insights.baseline.skinTemp else { return Fmt.decimal(t) + "°" }
-        return Fmt.signed(t - base) + "°"
-    }
-
     private func avg(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
-    private func highPct(_ s: (high: Double, medium: Double, low: Double)) -> Double { s.high / max(1, s.high + s.medium + s.low) * 100 }
+    private func highPct(_ s: (high: Double, medium: Double, low: Double)) -> Double { SleepDetail.highPct(s) }
 
     private func load() async {
         let night = self.night
@@ -281,16 +292,16 @@ struct SleepView: View {
     private func contributors(score: SleepScore?, night: SleepNight?) -> some View {
         let stress = night.flatMap { n in SleepDetail.levels(detail.stress, from: n.inBed, to: n.outOfBed) }.map(highPct)
         return VStack(spacing: 0) {
-            contributorRow("Hours vs. needed", symbol: "moon.zzz", value: score?.hours,
+            contributorRow("Hours vs. needed", .hoursNeeded, symbol: "moon.zzz", value: score?.hours,
                            level: score.map { SleepLevel.of($0.hours, optimal: 85, sufficient: 70) })
             Divider().overlay(.wSeparator)
-            contributorRow("Sleep consistency", symbol: "moon.circle", value: score?.regularity,
+            contributorRow("Sleep consistency", .sleepConsistency, symbol: "moon.circle", value: score?.regularity,
                            level: score?.regularity.map { SleepLevel.of($0, optimal: 80, sufficient: 70) })
             Divider().overlay(.wSeparator)
-            contributorRow("Sleep efficiency", symbol: "bed.double", value: score?.efficiency,
+            contributorRow("Sleep efficiency", .efficiency, symbol: "bed.double", value: score?.efficiency,
                            level: score.map { SleepLevel.of($0.efficiency, optimal: 85, sufficient: 70) })
             Divider().overlay(.wSeparator)
-            contributorRow("High sleep stress", symbol: "gauge.with.needle", value: stress, level: stress.map(SleepLevel.stress))
+            contributorRow("High sleep stress", .sleepStress, symbol: "gauge.with.needle", value: stress, level: stress.map(SleepLevel.stress))
             HStack(spacing: 18) {
                 legend(.poor, "Poor"); legend(.sufficient, "Sufficient"); legend(.optimal, "Optimal")
                 Spacer(minLength: 0)
@@ -306,8 +317,9 @@ struct SleepView: View {
         }
     }
 
-    private func contributorRow(_ title: String, symbol: String, value: Double?, level: SleepLevel?) -> some View {
-        HStack(spacing: 10) {
+    /// Opens its Trend View, as in WHOOP.
+    private func contributorRow(_ title: String, _ metric: TrendMetric, symbol: String, value: Double?, level: SleepLevel?) -> some View {
+        NavigationLink { TrendsView(metric: metric, period: .month) } label: { HStack(spacing: 10) {
             Image(systemName: symbol).font(.w(16)).foregroundStyle(.wText2).frame(width: 24)
             Text(tr(title)).homeCaps(10.3).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 8)
@@ -316,7 +328,10 @@ struct SleepView: View {
                 .foregroundStyle(.wText).frame(minWidth: 58, alignment: .trailing)
         }
         .frame(height: 66)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine) }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Trend view"))
     }
 
     private func legend(_ level: SleepLevel, _ title: String) -> some View {
@@ -331,37 +346,92 @@ struct SleepView: View {
     @ViewBuilder private func moreFromWateen(night: SleepNight?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             WSectionTitle(title: "More from Wateen") { EmptyView() }.padding(.horizontal, 4)
-            CalibrationStrip(goal: 3, done: 3 - insights.calibrationNightsLeft,
-                             text: "Wear the band to sleep for %lld more nights to learn your sleep need and regularity.")
+            SleepCalibration(insights: insights)
             if let night {
-                AICard {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-                        ClaimChip(kind: .estimate)
-                        Text(night.qualityNote != nil ? night.localizedQualityNote! : tr(night.liveOnly == true
-                                ? "Measured from live heart rate only (the band's history isn't available), so sleep times and stages are rougher than usual."
-                                : night.source == "whoop" ? "Imported from Whoop: these are Whoop's numbers."
-                                : night.source == "apple" ? "Imported from Apple Health: these are its sleep stages."
-                                : "Stages are estimated from heart rate, HRV and stillness, not brain waves. Treat them as a guide, and watch the trend."))
-                    }
-                }
+                SleepQualityCard(night: night)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Stages through the night").homeCaps(11.3)
-                    Hypnogram(stages: night.stages, start: night.inBed).frame(height: 84)
-                    HStack {
-                        Text(night.inBed.wTime)
-                        Spacer()
-                        Text(night.outOfBed.wTime)
-                    }
-                    .font(.w(.caption2, .medium)).monospacedDigit().foregroundStyle(.wText3)
+                    StagesChart(night: night)
                 }
                 .padding(16)
                 .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                HStack(spacing: Spacing.xs) {
-                    StatTile(value: insights.respiratoryRate.map { Fmt.decimal($0) }, label: "Breaths / min")
-                    StatTile(value: night.restingHR.map { Fmt.bpm($0) }, label: "Resting HR")
-                    StatTile(value: skinTempText, label: "Skin temp")
-                }
+                SleepBodyTiles(insights: insights, night: night)
             }
+            SleepTonight(insights: insights)
+        }
+    }
+}
+
+struct SleepCalibration: View {
+    @ObservedObject var insights: BandInsights
+    var body: some View {
+        CalibrationStrip(goal: 3, done: 3 - insights.calibrationNightsLeft,
+                         text: "Wear the band to sleep for %lld more nights to learn your sleep need and regularity.")
+    }
+}
+
+/// Where the night's numbers come from, and what to trust.
+struct SleepQualityCard: View {
+    let night: SleepNight
+    var body: some View {
+        AICard {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                ClaimChip(kind: .estimate)
+                Text(night.qualityNote != nil ? night.localizedQualityNote! : tr(night.liveOnly == true
+                        ? "Measured from live heart rate only (the band's history isn't available), so sleep times and stages are rougher than usual."
+                        : night.source == "whoop" ? "Imported from Whoop: these are Whoop's numbers."
+                        : night.source == "apple" ? "Imported from Apple Health: these are its sleep stages."
+                        : "Stages are estimated from heart rate, HRV and stillness, not brain waves. Treat them as a guide, and watch the trend."))
+            }
+        }
+    }
+}
+
+/// The night's stages with when it began and ended.
+struct StagesChart: View {
+    let night: SleepNight
+    var height: CGFloat = 84
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Hypnogram(stages: night.stages, start: night.inBed).frame(height: height)
+            HStack {
+                Text(night.inBed.wTime)
+                Spacer()
+                Text(night.outOfBed.wTime)
+            }
+            .font(.w(.caption2, .medium)).monospacedDigit().foregroundStyle(.wText3)
+        }
+    }
+}
+
+struct SleepBodyTiles: View {
+    @ObservedObject var insights: BandInsights
+    let night: SleepNight
+
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            StatTile(value: insights.respiratoryRate.map { Fmt.decimal($0) }, label: "Breaths / min")
+            StatTile(value: night.restingHR.map { Fmt.bpm($0) }, label: "Resting HR")
+            StatTile(value: skinTempText, label: "Skin temp")
+        }
+    }
+
+    /// Skin temperature against your normal, or the reading until there's a baseline.
+    /// Live-only nights can't be trusted for temperature, so it's hidden there.
+    private var skinTempText: String? {
+        guard insights.night?.liveOnly != true, let t = insights.night?.skinTemp else { return nil }
+        guard let base = insights.baseline.skinTemp else { return Fmt.decimal(t) + "°" }
+        return Fmt.signed(t - base) + "°"
+    }
+}
+
+/// Tonight's bedtime, tomorrow's goal, and today's nap.
+struct SleepTonight: View {
+    @ObservedObject var insights: BandInsights
+    var spacing: CGFloat = 14
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing) {
             SleepPlanCard(now: .now)
             NavigationLink { SleepGoalView() } label: {
                 HStack {
@@ -426,18 +496,15 @@ struct Triangle: Shape {
 }
 
 /// WHOOP's big ring: wordmark, the score with a small %, two-line caps label, level bars.
-private struct SleepRing: View {
+struct SleepRing: View {
     let score: Int?
     var body: some View {
         ZStack {
             WDial(progress: score.map { Double($0) / 100 }, color: Palette.sleep, size: 244, lineWidth: 16) {
                 VStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        WateenMarkView(size: 15)
-                        Text("وتين").font(.custom("ElMessiri-Bold", size: 15)).foregroundStyle(.wText2)
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                    .accessibilityHidden(true)
+                    WateenNameView(size: 16).foregroundStyle(.wText2)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .accessibilityHidden(true)
                     DialNumber(value: score.map(String.init), unit: "%", size: 66).padding(.top, 2)
                     Text("Sleep performance").homeCaps(12.5).multilineTextAlignment(.center)
                         .frame(maxWidth: 150).fixedSize(horizontal: false, vertical: true)
@@ -455,7 +522,7 @@ private struct SleepRing: View {
 // MARK: - Shared card pieces
 
 /// Card header: caps title with an (i) that opens the explainer sheet.
-private struct SleepCardHeader: View {
+struct SleepCardHeader: View {
     let title: String
     let info: SleepInfo?
     @Binding var open: SleepInfo?
@@ -539,18 +606,32 @@ private struct HoursOfSleepCard: View {
     let hr: [HRPoint]
     @Binding var info: SleepInfo?
 
-    private let order: [SleepStage] = [.awake, .light, .deep, .rem]
-
     var body: some View {
-        let total = order.reduce(0) { $0 + (night.minutes[$1] ?? 0) }
         let avgAsleep = prior.isEmpty ? nil : prior.map(\.asleepMinutes).reduce(0, +) / Double(prior.count)
-        let restorative = (night.minutes[.deep] ?? 0) + (night.minutes[.rem] ?? 0)
-        let avgRest = prior.isEmpty ? nil : prior.map { ($0.minutes[.deep] ?? 0) + ($0.minutes[.rem] ?? 0) }.reduce(0, +) / Double(prior.count)
         SleepCard {
             SleepCardHeader(title: "Hours of sleep", info: .hours, open: $info)
             VersusValue.make(night.asleepMinutes, avgAsleep, fmt: { Fmt.clock(minutes: $0) }).padding(.top, 4)
             NightHRChart(points: hr, inBed: night.inBed, outOfBed: night.outOfBed).frame(height: 160).padding(.top, 16)
             Divider().overlay(.wSeparator).padding(.top, 14)
+            StageRows(night: night, prior: prior)
+        }
+    }
+}
+
+/// Each stage beside your usual share of it, then deep and REM together.
+struct StageRows: View {
+    let night: SleepNight
+    let prior: [SleepNight]
+    /// The stage's colour, as the key to the chart above.
+    var dots = false
+
+    private let order: [SleepStage] = [.awake, .light, .deep, .rem]
+
+    var body: some View {
+        let total = order.reduce(0) { $0 + (night.minutes[$1] ?? 0) }
+        let restorative = (night.minutes[.deep] ?? 0) + (night.minutes[.rem] ?? 0)
+        let avgRest = prior.isEmpty ? nil : prior.map { ($0.minutes[.deep] ?? 0) + ($0.minutes[.rem] ?? 0) }.reduce(0, +) / Double(prior.count)
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 2).stroke(Palette.textSecondary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
                     .frame(width: 11, height: 13).accessibilityHidden(true)
@@ -561,7 +642,7 @@ private struct HoursOfSleepCard: View {
             }
             .padding(.top, 22)
             ForEach(order, id: \.self) { stage in
-                StageRow(stage: stage, minutes: night.minutes[stage] ?? 0, total: total, range: range(stage))
+                StageRow(stage: stage, minutes: night.minutes[stage] ?? 0, total: total, range: range(stage), dot: dots)
                     .padding(.top, 18)
             }
             Divider().overlay(.wSeparator).padding(.top, 22)
@@ -603,6 +684,7 @@ private struct StageRow: View {
     let minutes: Double
     let total: Double
     let range: ClosedRange<Double>?
+    let dot: Bool
 
     var color: Color {
         switch stage {
@@ -626,7 +708,8 @@ private struct StageRow: View {
         let share = total > 0 ? minutes / total : 0
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Circle().stroke(Palette.textPrimary, lineWidth: 2).frame(width: 24, height: 24).accessibilityHidden(true)
+                if dot { Circle().fill(color).frame(width: 12, height: 12).accessibilityHidden(true) }
+                else { Circle().stroke(Palette.textPrimary, lineWidth: 2).frame(width: 24, height: 24).accessibilityHidden(true) }
                 Text(tr(name)).homeCaps(11.3)
                 Text(Fmt.percent(share * 100)).font(.w(13, .semibold)).foregroundStyle(stage == .awake ? Palette.textSecondary : color)
                 Spacer()
@@ -654,7 +737,7 @@ private struct StageRow: View {
 }
 
 /// Heart rate across the night: line with a soft fill, dashed lines at bedtime and wake-up.
-private struct NightHRChart: View {
+struct NightHRChart: View {
     let points: [HRPoint]
     let inBed: Date
     let outOfBed: Date
@@ -728,6 +811,21 @@ private struct HoursNeededCard: View {
     @Binding var info: SleepInfo?
 
     var body: some View {
+        SleepCard {
+            SleepCardHeader(title: "Hours vs. needed", info: .needed, open: $info)
+            if let pct { VersusValue.make(pct, avgPct, fmt: { Fmt.percent($0) }).padding(.top, 4) }
+            NeedParts(night: night, need: need, parts: parts)
+        }
+    }
+}
+
+/// What you slept over what you needed, and where the need came from.
+struct NeedParts: View {
+    let night: SleepNight
+    let need: Double
+    let parts: NightNeed?
+
+    var body: some View {
         let hours = night.asleepMinutes / 60
         let base = parts?.base ?? SleepNumbers.baseNeed
         // The breakdown adds up to the need shown: a nap is whatever it took off
@@ -736,9 +834,7 @@ private struct HoursNeededCard: View {
         let debtPart = parts?.debt ?? 0
         let nap = max(0, base + strainPart + debtPart - need)
         let scale = max(hours, need, 0.1)
-        SleepCard {
-            SleepCardHeader(title: "Hours vs. needed", info: .needed, open: $info)
-            if let pct { VersusValue.make(pct, avgPct, fmt: { Fmt.percent($0) }).padding(.top, 4) }
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 18) {
                     Text("Hours of sleep").homeCaps(11.3, color: Palette.textSecondary)
@@ -796,11 +892,13 @@ private struct HoursNeededCard: View {
 
 // MARK: - Consistency
 
-private struct ConsistencyCard: View {
+struct ConsistencyCard: View {
     let week: [SleepWeekDay]
     let value: Double?
     let avg: Double?
     @Binding var info: SleepInfo?
+    /// The new page has the number in a tile of its own.
+    var number = true
 
     /// Minutes after 9 PM, so a night reads top (evening) to bottom (morning).
     private func pos(_ d: Date) -> Double {
@@ -817,7 +915,7 @@ private struct ConsistencyCard: View {
         SleepCard {
             SleepCardHeader(title: "Sleep consistency", info: .consistency, open: $info)
             HStack(alignment: .bottom) {
-                if let value { VersusValue.make(value, avg, fmt: { Fmt.percent($0) }) } else {
+                if let value { if number { VersusValue.make(value, avg, fmt: { Fmt.percent($0) }) } } else {
                     Text("Needs two earlier nights").font(.w(15)).foregroundStyle(.wText2)
                 }
                 Spacer()
@@ -888,6 +986,19 @@ private struct EfficiencyCard: View {
     let avg: Double?
     @Binding var info: SleepInfo?
 
+    var body: some View {
+        SleepCard {
+            SleepCardHeader(title: "Sleep efficiency", info: .efficiency, open: $info)
+            VersusValue.make(night.efficiency * 100, avg, fmt: { Fmt.percent($0) }).padding(.top, 4)
+            WakeBars(night: night)
+        }
+    }
+}
+
+/// The night with each time you woke marked on it.
+struct WakeBars: View {
+    let night: SleepNight
+
     /// Where each wake bout of 2 minutes or more starts, as a share of the night.
     private var wakeMarks: [Double] {
         let s = night.stages
@@ -906,9 +1017,7 @@ private struct EfficiencyCard: View {
 
     var body: some View {
         let marks = wakeMarks
-        SleepCard {
-            SleepCardHeader(title: "Sleep efficiency", info: .efficiency, open: $info)
-            VersusValue.make(night.efficiency * 100, avg, fmt: { Fmt.percent($0) }).padding(.top, 4)
+        VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 10) {
                 HStack {
                     Text("Asleep").homeCaps(11.3, color: Palette.textSecondary)
@@ -961,11 +1070,27 @@ private struct SleepStressCard: View {
 
     var body: some View {
         let levels = SleepDetail.levels(points, from: night.inBed, to: night.outOfBed)
-        let total = levels.map { $0.high + $0.medium + $0.low } ?? 0
         SleepCard {
             SleepCardHeader(title: "Sleep stress", info: .stress, open: $info)
             if let levels {
-                VersusValue.make(levels.high / total * 100, avg, higherIsBetter: false, fmt: { Fmt.percent($0) }).padding(.top, 4)
+                VersusValue.make(SleepDetail.highPct(levels), avg, higherIsBetter: false, fmt: { Fmt.percent($0) }).padding(.top, 4)
+            }
+            NightStressLevels(night: night, points: points, ready: ready)
+        }
+    }
+}
+
+/// The night's stress, and how long each level lasted.
+struct NightStressLevels: View {
+    let night: SleepNight
+    let points: [StressPoint]
+    let ready: Bool
+
+    var body: some View {
+        let levels = SleepDetail.levels(points, from: night.inBed, to: night.outOfBed)
+        let total = levels.map { $0.high + $0.medium + $0.low } ?? 0
+        VStack(alignment: .leading, spacing: 0) {
+            if let levels {
                 StressNightChart(points: points, inBed: night.inBed, outOfBed: night.outOfBed).frame(height: 230).padding(.top, 14)
                 levelRow("High", levels.high, total, SleepColors.stressHigh).padding(.top, 24)
                 levelRow("Medium", levels.medium, total, SleepColors.stressMedium).padding(.top, 18)
@@ -1001,7 +1126,7 @@ private struct SleepStressCard: View {
 }
 
 /// Stress 0-3 through the night, the sleep window shaded with a moon over it.
-private struct StressNightChart: View {
+struct StressNightChart: View {
     let points: [StressPoint]
     let inBed: Date
     let outOfBed: Date
@@ -1065,11 +1190,33 @@ private struct SleepWeeklyTrends: View {
     let week: [SleepWeekDay]
 
     var body: some View {
-        VStack(spacing: 16) {
-            card("Sleep performance", .sleepScore) {
-                WeekBars(days: week.map(\.day), max: 100, values: week.map { $0.score.map(Double.init) }, label: { Fmt.percent($0) })
+        VStack(spacing: 16) { ForEach(SleepWeek.charts(week)) { c in card(c.title, c.place) { c.content } } }
+    }
+
+    @ViewBuilder private func card<C: View>(_ title: String, _ place: TrendPlace, @ViewBuilder content: () -> C) -> some View {
+        let box = VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(tr(title)).homeCaps(12)
+                Spacer()
+                Image(systemName: "chevron.forward").font(.w(15, .medium)).foregroundStyle(.wText2)
             }
-            card("Hours vs. needed (hours)", .sleepHours) {
+            content()
+        }
+        .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        NavigationLink { place.page() } label: { box }.buttonStyle(.plain)
+    }
+}
+
+/// The week's charts of the Sleep page.
+enum SleepWeek {
+    static func charts(_ week: [SleepWeekDay]) -> [WeekChart] {
+        [
+            WeekChart("Sleep performance", "Sleep", .sleepScore) {
+                WeekBars(days: week.map(\.day), max: 100, values: week.map { $0.score.map(Double.init) }, label: { Fmt.percent($0) })
+            },
+            WeekChart("Hours vs. needed (hours)", "Hours of sleep", .sleepHours) {
                 VStack(alignment: .trailing, spacing: 10) {
                     HStack(spacing: 18) {
                         key(Palette.sleep, "Hours of sleep", ring: true)
@@ -1080,29 +1227,29 @@ private struct SleepWeeklyTrends: View {
                         (week.map { $0.need.map { $0 * 60 } }, SleepColors.optimal),
                     ], label: { Fmt.clock(minutes: $0) })
                 }
-            }
-            card("Hours vs. needed (%)", nil) {
+            },
+            WeekChart("Hours vs. needed (%)", "Hours vs. needed", .hoursNeeded) {
                 WeekBars(days: week.map(\.day), max: 100, values: week.map(\.hoursPct), label: { Fmt.percent($0) })
-            }
-            card("Restorative sleep (hours)", nil) {
+            },
+            WeekChart("Restorative sleep (hours)", "Restorative sleep", .restorative) {
                 VStack(alignment: .trailing, spacing: 10) {
                     HStack(spacing: 18) { key(StageColor.deep, "Deep sleep"); key(StageColor.rem, "REM sleep") }
                     WeekStacks(days: week.map(\.day), stacks: week.map { d in
                         d.night.map { [((($0.minutes[.rem] ?? 0)), StageColor.rem), ((($0.minutes[.deep] ?? 0)), StageColor.deep)] }
                     }, label: { s in Fmt.clock(minutes: s.reduce(0) { $0 + $1.0 }) }, fill: false)
                 }
-            }
-            card("Sleep consistency", nil) {
+            },
+            WeekChart("Sleep consistency", "Consistency", .sleepConsistency) {
                 WeekBars(days: week.map(\.day), max: 100, values: week.map(\.consistency), label: { Fmt.percent($0) })
-            }
-            card("Time in bed", nil) { WeekFloat(week: week) }
-            card("Sleep efficiency", .efficiency) {
+            },
+            WeekChart("Time in bed", "Time in bed", .timeInBed) { WeekFloat(week: week) },
+            WeekChart("Sleep efficiency", "Efficiency", .efficiency) {
                 WeekLines(days: week.map(\.day), series: [(week.map { $0.night.map { $0.efficiency * 100 } }, Palette.sleep)], label: { Fmt.percent($0) })
-            }
-            card("Sleep debt", nil) {
+            },
+            WeekChart("Sleep debt", "Sleep debt", .sleepDebt) {
                 WeekBars(days: week.map(\.day), max: nil, values: week.map { $0.debt.map { $0 * 60 } }, label: { Fmt.clock(minutes: $0) })
-            }
-            card("Sleep stress", nil) {
+            },
+            WeekChart("Sleep stress", "Stress", .sleepStress) {
                 VStack(alignment: .trailing, spacing: 10) {
                     HStack(spacing: 14) {
                         key(SleepColors.stressHigh, "High"); key(SleepColors.stressMedium, "Medium"); key(SleepColors.stressLow, "Low")
@@ -1111,32 +1258,11 @@ private struct SleepWeeklyTrends: View {
                         d.stress.map { [($0.low, SleepColors.stressLow), ($0.medium, SleepColors.stressMedium), ($0.high, SleepColors.stressHigh)] }
                     }, label: { s in Fmt.clock(minutes: s.last?.0 ?? 0) }, fill: true, labelColor: SleepColors.stressHigh)
                 }
-            }
-        }
+            },
+        ]
     }
 
-    @ViewBuilder private func card<C: View>(_ title: String, _ metric: TrendMetric?, @ViewBuilder content: () -> C) -> some View {
-        let box = VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(tr(title)).homeCaps(12)
-                Spacer()
-                if metric != nil {
-                    Image(systemName: "chevron.forward").font(.w(15, .medium)).foregroundStyle(.wText2)
-                }
-            }
-            content()
-        }
-        .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        if let metric {
-            NavigationLink { TrendsView(metric: metric) } label: { box }.buttonStyle(.plain)
-        } else {
-            box
-        }
-    }
-
-    private func key(_ color: Color, _ title: String, ring: Bool = false) -> some View {
+    private static func key(_ color: Color, _ title: String, ring: Bool = false) -> some View {
         HStack(spacing: 8) {
             if ring { Circle().stroke(color, lineWidth: 2.5).frame(width: 11, height: 11) }
             else { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 12, height: 12) }
@@ -1233,7 +1359,8 @@ struct WeekLines: View {
                 let pts = line.0.enumerated().compactMap { i, v in v.map { (CGPoint(x: colW * (CGFloat(i) + 0.5), y: y($0)), $0) } }
                 if above, s == 0, let first = pts.first, let last = pts.last {
                     Path { p in
-                        p.move(to: CGPoint(x: first.0.x, y: size.height)); p.addLines(pts.map(\.0))
+                        // Not addLines: it starts a new shape, which left out the first corner.
+                        p.move(to: CGPoint(x: first.0.x, y: size.height)); for q in pts { p.addLine(to: q.0) }
                         p.addLine(to: CGPoint(x: last.0.x, y: size.height)); p.closeSubpath()
                     }
                     .fill(LinearGradient(colors: [line.1.opacity(0.16), line.1.opacity(0.02)], startPoint: .top, endPoint: .bottom))
@@ -1266,7 +1393,8 @@ struct WeekStacks: View {
             ForEach(Array(stacks.enumerated()), id: \.offset) { i, stack in
                 if let stack {
                     let sum = stack.reduce(0) { $0 + $1.0 }
-                    let total = fill ? size.height : size.height * CGFloat(sum / top)
+                    // Room above a full bar for its number, clear of the legend.
+                    let total = fill ? size.height * 0.9 : size.height * CGFloat(sum / top)
                     let cx = colW * (CGFloat(i) + 0.5)
                     VStack(spacing: 1.5) {
                         ForEach(Array(stack.reversed().enumerated()), id: \.offset) { _, seg in
@@ -1347,7 +1475,7 @@ enum SleepInfo: String, Identifiable {
             "Your need starts from your own baseline and goes up after a hard day or a short night before. A nap that day brings it down.",
         ]
         case .consistency: [
-            "How close last night's bedtime and wake-up time were to the four nights before it, from 0 to 100%.",
+            "How alike your days are: minute by minute, whether you were asleep or awake at the same times as on the four days before, from 0 to 100%. Naps count, and recent days count more.",
             "80% or more is optimal, 70 to 80% is enough to get by, and under 70% means your body clock keeps shifting, which tends to leave you more tired.",
             "Going to bed and waking at about the same times, weekends included, is one of the simplest ways to sleep better.",
         ]
@@ -1392,7 +1520,7 @@ struct SleepGuideView: View {
                 heading("What is your sleep score?")
                 para("One number for how well last night set you up, built from how long you slept against your need, how regular your timing was, and how much of your time in bed you were asleep. High sleep stress is shown beside it.")
                 sub("Hours vs. needed", "The share of tonight's sleep need you actually slept.")
-                sub("Sleep consistency", "How close your bed and wake times were to the four nights before.")
+                sub("Sleep consistency", "How alike your sleep times are over the last few days, naps included.")
                 sub("Sleep efficiency", "The share of your time in bed spent asleep.")
                 sub("High sleep stress", "How much of the night your body sat in high stress.")
 
@@ -1414,7 +1542,7 @@ struct SleepGuideView: View {
                 para("Your own baseline, plus a little more after a hard day and part of any sleep you're short from the last three nights, minus a nap you took today.")
 
                 heading("How does tonight's plan work?").padding(.top, 14)
-                para("Wateen counts back from your usual wake-up time and your need to suggest a bedtime, and can wake you with the band's alarm. You'll find it under More from Wateen on the Sleep page.")
+                para("Wateen counts back from your usual wake-up time and your need to suggest a bedtime, and can wake you with the band's alarm. You'll find it further down the Sleep page.")
 
                 Button { method = true } label: {
                     Text("How Wateen works it out").homeCaps(12).frame(maxWidth: .infinity, minHeight: 44)

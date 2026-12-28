@@ -192,6 +192,8 @@ extension ButtonStyle where Self == SecondaryButtonStyle { static var wSecondary
 struct Screen<Content: View>: View {
     let title: String
     var glow: GlowStyle? = nil
+    /// What the page sits on; nil: the usual page background.
+    var ground: AnyView? = nil
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
@@ -200,7 +202,7 @@ struct Screen<Content: View>: View {
                 .padding(.top, Spacing.m)
                 .padding(.bottom, Spacing.xxl)
         }
-        .background { PageBackground() }
+        .background { if let ground { ground } else { PageBackground() } }
         // WHOOP: a small caps title in the bar, never a large title.
         .navigationTitle(tr(title))
         .navigationBarTitleDisplayMode(.inline)

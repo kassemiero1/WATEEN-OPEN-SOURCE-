@@ -42,6 +42,7 @@ enum Backup {
     /// Settings that belong to this iPhone, not to the person: never carried over.
     static func isDeviceKey(_ k: String) -> Bool {
         k.hasPrefix("demo.") || k.hasPrefix("health.signingBlocked") || k.hasPrefix("Apple") || k.hasPrefix("NS")
+            || ["alarm.wakingSince", "alarm.lastDone", "alarm.armedAt", SettingsKey.pendingBreathCheck].contains(k)
             || ["band.peripheralID", "band.lastSync", SettingsKey.aiConnected].contains(k)
     }
 

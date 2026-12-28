@@ -535,7 +535,7 @@ struct AchievementShareCard: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     WateenMarkView(size: 18)
-                    Text("وتين").font(.custom("ElMessiri-Bold", size: 18)).foregroundStyle(.white)
+                    WateenNameView(size: 18).foregroundStyle(.white)
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .padding(.bottom, 28)

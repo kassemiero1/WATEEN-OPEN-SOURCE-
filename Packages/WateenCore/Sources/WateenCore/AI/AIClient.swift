@@ -330,7 +330,7 @@ public struct MealEstimate: Sendable, Equatable, Codable {
     public var note: String?
 
     public static let instructions = """
-    You estimate the nutrition of a meal for a food log. The person lives in Saudi Arabia, so expect Saudi, Gulf and Arabic dishes and Arabic names, and typical local portion sizes. Use metric units.
+    You estimate the nutrition of a meal for a food log. Besides common foods, expect Saudi, Gulf and Arabic dishes and Arabic names, and typical local portion sizes. Use metric units.
     Reply with ONLY one JSON object, no other text, in this shape:
     {"name": "short English name of the whole meal", "kcal": number, "protein": grams, "carbs": grams, "fat": grams, "note": "one short sentence on what you assumed, e.g. portion size"}
     Totals are for everything described or shown. If it isn't food, use kcal 0 and say so in note.

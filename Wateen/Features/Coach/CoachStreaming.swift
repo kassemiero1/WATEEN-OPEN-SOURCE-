@@ -9,6 +9,7 @@ import SwiftUI
 struct ThinkingStatus: View {
     /// What Coach is doing, in order; the last one stays.
     var lines: [String] = ThinkingStatus.standard
+    var centred = false
     @State private var start = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -54,7 +55,7 @@ struct ThinkingStatus: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 22, alignment: centred ? .center : .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Thinking…"))
     }
@@ -107,17 +108,22 @@ struct StreamingReply: View {
     /// True once the model has finished: the rest is shown at a quicker pace.
     var done = false
     @State private var pacer = Pacer()
+    @AppStorage(NewDesign.key) private var newDesign = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if reduceMotion {
-            CoachMarkdown(text: text)
+            laid(text, 0)
         } else {
             TimelineView(.animation(paused: done && Int(pacer.shown) >= text.count)) { ctx in
                 let n = pacer.step(now: ctx.date, total: text.count, done: done)
-                CoachMarkdown(text: String(text.prefix(n)), fade: n < text.count || !done ? 28 : 0)
+                laid(String(text.prefix(n)), n < text.count || !done ? 28 : 0)
             }
         }
+    }
+
+    @ViewBuilder private func laid(_ text: String, _ fade: Int) -> some View {
+        if newDesign { NewAnswer(text: text, fade: fade) } else { CoachMarkdown(text: text, fade: fade) }
     }
 
     /// Holds how far the text has been shown. A plain object, so moving it on while
@@ -143,21 +149,41 @@ struct CoachMarkdown: View {
     /// How many of the last characters fade (while text is arriving).
     var fade = 0
 
+    var body: some View { CoachBlocks(blocks: CoachBlock.parse(text), fade: fade) }
+}
+
+struct CoachBlocks: View {
+    let blocks: [CoachBlock]
+    var fade = 0
+    /// Points stand beside a number (the new design).
+    var numbered = false
+    /// The answer starts here, so its heading is the larger one.
+    var first = true
+
     var body: some View {
-        let blocks = CoachBlock.parse(text)
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
                 let tail = i == blocks.count - 1 ? fade : 0
                 switch block {
                 case .heading(let s):
                     Text(CoachBlock.inline(s, fade: tail))
-                        .font(.w(i == 0 ? 22 : 19, .semibold)).foregroundStyle(.wText)
+                        .font(.w(i == 0 && first ? (numbered ? 24 : 22) : 19, .semibold)).foregroundStyle(.wText)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, i == 0 ? 0 : 6)
                 case .paragraph(let s):
                     Text(CoachBlock.inline(s, fade: tail))
                         .font(.w(17)).lineSpacing(8).foregroundStyle(.wText)
                         .fixedSize(horizontal: false, vertical: true)
+                case .bullet(let mark, let s) where numbered:
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(verbatim: mark.displayDigits).font(.wNum(14, .bold)).foregroundStyle(.wText)
+                            .frame(width: 26, height: 26)
+                            .background(Palette.textPrimary.opacity(0.10), in: Circle())
+                        Text(CoachBlock.inline(s, fade: tail))
+                            .font(.w(17)).lineSpacing(6).foregroundStyle(.wText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 2)
+                    }
                 case .bullet(let mark, let s):
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(verbatim: mark).font(.w(17, .bold)).foregroundStyle(.wText)

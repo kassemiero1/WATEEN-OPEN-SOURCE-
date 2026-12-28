@@ -13,26 +13,32 @@ struct Vital: Identifiable {
     var wideLow: Double? = nil
     var wideHigh: Double? = nil
     let measured: Bool
+    /// Your average ± 1 SD: outside the range but inside this, WHOOP says "near" with a green tick.
+    var nearLow: Double? = nil
+    var nearHigh: Double? = nil
     var id: String { metric.rawValue }
 
-    enum Status { case inRange, above, below, calibrating, none }
+    enum Status { case inRange, near, above, below, calibrating, none }
     /// Compared as shown (whole numbers; tenths for breathing and skin temperature),
     /// so a reading never shows as the range's own edge and is still called outside it.
     var status: Status {
         guard let latest else { return .none }
         guard let low, let high else { return .calibrating }
         let v = shown(latest)
-        return v > shown(high) ? .above : v < shown(low) ? .below : .inRange
+        if v > shown(high) { return nearHigh.map { v <= shown($0) } == true ? .near : .above }
+        if v < shown(low) { return nearLow.map { v >= shown($0) } == true ? .near : .below }
+        return .inRange
+    }
+
+    /// The end of the range last night is closest to.
+    var nearestEdge: Double? {
+        guard let latest, let low, let high else { return nil }
+        return latest > high ? high : low
     }
 
     private func shown(_ x: Double) -> Double {
         metric == .respiratoryRate || metric == .skinTemp ? (x * 10).rounded() / 10 : x.rounded()
     }
-
-    /// Skin temperature's range is widened by this on each side (°C). WHOOP measures it
-    /// from a longer history than the band has, which put WHOOP's range about 0.15 °C
-    /// above Wateen's.
-    static let skinTempMargin = 0.15
 
     /// Higher is the worse side for resting heart rate, breathing and skin temperature; lower for HRV.
     var worseIsHigh: Bool { metric != .hrv }
@@ -77,11 +83,8 @@ struct Vital: Identifiable {
             return Vital(metric: m, latest: latest, low: nil, high: nil, measured: measured)
         }
         let spread = max(2 * sd, m == .skinTemp ? 0.3 : m == .respiratoryRate ? 0.8 : 0)
-        let margin = m == .skinTemp ? skinTempMargin : 0
-        // Skin temperature is high only past a usual night's swing (1 SD) too: the quartile range
-        // alone read "High" on nights WHOOP had in range.
-        let top = m == .skinTemp ? max(hi + margin, mean + sd) : hi + margin
-        return Vital(metric: m, latest: latest, low: lo - margin, high: top, wideLow: mean - spread, wideHigh: mean + spread, measured: measured)
+        return Vital(metric: m, latest: latest, low: lo, high: hi, wideLow: mean - spread, wideHigh: mean + spread,
+                     measured: measured, nearLow: mean - sd, nearHigh: mean + sd)
     }
 }
 
@@ -90,69 +93,18 @@ struct Vital: Identifiable {
 /// learned, then a two-column grid of vitals with a range chip. Wateen's own cards
 /// (Worth a look, health report) follow below.
 struct VitalsView: View {
-    @ObservedObject private var band = BandHub.ble
-    /// Live heart rate lives apart from the band; this page shows it beat by beat.
-    @ObservedObject private var pulse = BandHub.ble.pulse
-    @ObservedObject private var insights = BandInsights.shared
+    @AppStorage(NewDesign.key) private var newDesign = true
     @State private var vitals: [Vital] = []
     @State private var spo2: Double?
     @State private var spo2Day: Date?
     @State private var reportURL: URL?
-    @State private var beats: [Double] = []
     @State private var nights = 0
     @State private var open: MonitorTile.Model?
     @State private var trend: TrendMetric?
-    @Environment(\.layoutDirection) private var dir
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                heartRate
-                if vitals.contains(where: { $0.low == nil }) && nights < 7 {
-                    calibration.padding(.horizontal, 16).padding(.top, 24)
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    // WHOOP: a tile opens a card that explains it, with Open trend view.
-                    ForEach(tiles, id: \.metric) { t in
-                        Button { withAnimation(.easeOut(duration: 0.2)) { open = t } } label: { MonitorTile(tile: t) }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(tr("Explains this vital"))
-                    }
-                }
-                .padding(.horizontal, 16).padding(.top, 24)
-
-                // Wateen's own cards, below WHOOP's.
-                // WHOOP: "Share your health report" row, with a line under it.
-                VStack(alignment: .leading, spacing: 14) {
-                    Group {
-                        if let reportURL {
-                            ShareLink(item: reportURL) { reportRow }
-                        } else {
-                            Button { reportURL = HealthReport.make(vitals: vitals) } label: { reportRow }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    Text("Printable one-page report of your last 30 days, for your doctor, coach or anyone you choose.")
-                        .font(.w(15)).foregroundStyle(.wText2)
-                }
-                .padding(.horizontal, 16).padding(.top, 24)
-
-                // Wateen's own cards, below WHOOP's.
-                VStack(alignment: .leading, spacing: 12) {
-                    let flagged = vitals.filter(\.unusual)
-                    if flagged.count >= 2 {
-                        AICard(title: "Worth a look") {
-                            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-                                ClaimChip(kind: .pattern)
-                                Text(tr("%lld of your vitals are outside your usual range. When several move together it can mean your body is fighting something: rest and drink more today.", flagged.count))
-                            }
-                        }
-                    }
-                    Text("Wateen is not a medical device. Blood oxygen shows only when it came from a Whoop export, because the band doesn't share it with Wateen.")
-                        .font(.w(.caption)).foregroundStyle(.wText3)
-                }
-                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 40)
-            }
+            Group { if newDesign { AnyView(newer) } else { AnyView(earlier) } }
         }
         .overlay {
             if let t = open {
@@ -172,6 +124,7 @@ struct VitalsView: View {
             }
         }
         .pageCoach(.vitals)
+        .featureIntro(.vi)
         .task {
             vitals = [.respiratoryRate, .restingHR, .hrv, .skinTemp].map { Vital.make($0, measured: $0 != .respiratoryRate) }
             let last = BandStore.shared.savedImport()?.days.sorted { $0.cycleStart < $1.cycleStart }.last { $0.spo2 != nil }
@@ -179,57 +132,114 @@ struct VitalsView: View {
             // The morning the reading belongs to, as WHOOP dates it.
             spo2Day = last.map { $0.wakeOnset ?? $0.cycleStart.addingTimeInterval(86400) }
             nights = min(7, TrendData.series(.restingHR, days: 30).filter { !$0.imported }.count)
-            if let b = band.liveBPM { beats = [Double(b)] }
-        }
-        .onChange(of: band.liveBPM) { _, b in
-            guard let b else { return }
-            beats.append(Double(b))
-            if beats.count > 90 { beats.removeFirst(beats.count - 90) }
         }
     }
 
-    // MARK: Heart rate
-
-    private var zone: Int? { band.liveBPM.flatMap { b in insights.zones?.zone(for: Double(b)) } }
-
-    /// WHOOP: the live line runs the width of the page behind the reading,
-    /// starting just after the number and fading in from that side.
-    private var heartRate: some View {
-        ZStack(alignment: .topLeading) {
-            LiveLine(values: beats)
-                .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
-                .padding(.leading, 64).padding(.top, 8)
-                .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.32), .init(color: .black, location: 1)],
-                                   startPoint: dir == .rightToLeft ? .trailing : .leading,
-                                   endPoint: dir == .rightToLeft ? .leading : .trailing)
+    private var earlier: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LiveHeart(card: false)
+            if vitals.contains(where: { $0.low == nil }) && nights < 7 {
+                calibration.padding(.horizontal, 16).padding(.top, 24)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                // WHOOP: a tile opens a card that explains it, with Open trend view.
+                ForEach(tiles, id: \.metric) { t in
+                    Button { withAnimation(.easeOut(duration: 0.2)) { open = t } } label: { MonitorTile(tile: t) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(tr("Explains this vital"))
                 }
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Heart rate").homeCaps(12.5)
-                Image(systemName: "heart.fill").font(.w(19)).foregroundStyle(Color(hex: 0x3D8FE0))
-                    .symbolEffect(.pulse, isActive: band.liveBPM != nil)
-                    .padding(.top, 8).accessibilityHidden(true)
-                Text((band.liveBPM.map { "\($0)" } ?? "—").displayDigits)
-                    .font(.wNum(34, .bold)).monospacedDigit()
-                    .foregroundStyle(band.liveBPM == nil ? Palette.textTertiary : Palette.textPrimary)
-                    .padding(.top, 2)
-                Text("bpm").homeCaps(11)
-                Text(tr("Zone %lld", zone.map { $0 + 1 } ?? 0)).font(.w(15)).foregroundStyle(.wText2)
-                    .padding(.top, 8)
-                HStack(spacing: 2) {
-                    ForEach(0..<5, id: \.self) { i in
-                        Capsule().fill(zone.map { i <= $0 } == true ? ZoneColor.all[i] : Palette.track)
-                            .frame(width: 20, height: 2)
+            }
+            .padding(.horizontal, 16).padding(.top, 10)
+
+            // WHOOP: "Share your health report" row, with a line under it.
+            VStack(alignment: .leading, spacing: 14) {
+                shareReport { reportRow }
+                Text("Printable one-page report of your last 30 days, for your doctor, coach or anyone you choose.")
+                    .font(.w(15)).foregroundStyle(.wText2)
+            }
+            .padding(.horizontal, 16).padding(.top, 39)
+
+            // Wateen's own cards, below WHOOP's.
+            VStack(alignment: .leading, spacing: 12) {
+                let flagged = vitals.filter(\.unusual)
+                if flagged.count >= 2 {
+                    worthALook(flagged.count)
+                }
+                disclaimer
+            }
+            .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 40)
+        }
+    }
+
+    /// The new design: what stands out first, then every reading on its own range.
+    private var newer: some View {
+        let all = tiles
+        let out = all.filter { $0.tone.mark == "exclamationmark" }.map { tr($0.title) }
+        let off = vitals.filter(\.unusual).count
+        return VStack(alignment: .leading, spacing: 0) {
+            // Nothing is said before the readings are in.
+            if !vitals.isEmpty {
+                PageSays(sentence: .vitals(out: out, any: all.contains { $0.number != nil }, learning: vitals.allSatisfy { $0.low == nil }))
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                LiveHeart(card: true)
+                if vitals.contains(where: { $0.low == nil }) && nights < 7 { calibration }
+                VStack(spacing: 0) {
+                    ForEach(Array(all.enumerated()), id: \.offset) { i, t in
+                        if i > 0 { Divider().overlay(.wSeparator) }
+                        Button { withAnimation(.easeOut(duration: 0.2)) { open = t } } label: { RangeRow(tile: t) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(tr("Explains this vital"))
                     }
                 }
-                .padding(.top, 7)
+                .padding(.vertical, -12)
+                .newCard()
+                if off >= 2 { worthALook(off) }
+                shareReport {
+                    HStack(spacing: 14) {
+                        Image(systemName: "square.and.arrow.up").font(.w(18)).foregroundStyle(.wText2)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Share your health report").font(.w(16, .semibold)).foregroundStyle(.wText)
+                            Text("Printable one-page report of your last 30 days, for your doctor, coach or anyone you choose.")
+                                .font(.w(13)).foregroundStyle(.wText2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward").font(.w(13, .semibold)).foregroundStyle(.wText3)
+                    }
+                    .newCard()
+                    .contentShape(Rectangle())
+                }
+                disclaimer.padding(.horizontal, 4)
             }
-            .accessibilityElement(children: .combine)
+            .padding(.top, 22)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 16)
-        .background { GridBackdrop() }
+        .padding(.horizontal, 16).padding(.bottom, 40)
+    }
+
+    private func worthALook(_ n: Int) -> some View {
+        AICard(title: "Worth a look") {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                ClaimChip(kind: .pattern)
+                Text(tr("%lld of your vitals are outside your usual range. When several move together it can mean your body is fighting something: rest and drink more today.", n))
+            }
+        }
+    }
+
+    private var disclaimer: some View {
+        Text("Wateen is not a medical device. Blood oxygen shows only when it came from a Whoop export, because the band doesn't share it with Wateen.")
+            .font(.w(.caption)).foregroundStyle(.wText3)
+    }
+
+    private func shareReport<V: View>(@ViewBuilder _ label: () -> V) -> some View {
+        let row = label()
+        return Group {
+            if let reportURL {
+                ShareLink(item: reportURL) { row }
+            } else {
+                Button { reportURL = HealthReport.make(vitals: vitals) } label: { row }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var calibration: some View {
@@ -251,8 +261,8 @@ struct VitalsView: View {
 
     private var reportRow: some View {
         HStack(spacing: 14) {
-            Image(systemName: "square.and.arrow.up").font(.w(18)).foregroundStyle(.wText2)
-            Text("Share your health report").homeCaps(12)
+            Image(systemName: "square.and.arrow.up").font(.w(18)).foregroundStyle(.wText3)
+            Text("Share your health report").homeCaps(12.8)
             Spacer()
         }
         .padding(.horizontal, 16).frame(height: 54)
@@ -275,6 +285,177 @@ struct VitalsView: View {
     }
 }
 
+/// Your heart rate now and its line since the page opened. A small view of its own, so a beat redraws only this.
+private struct LiveHeart: View {
+    /// The new design's card; else WHOOP's line across the page.
+    let card: Bool
+    @ObservedObject private var band = BandHub.ble
+    /// Live heart rate lives apart from the band; this shows it beat by beat.
+    @ObservedObject private var pulse = BandHub.ble.pulse
+    @ObservedObject private var insights = BandInsights.shared
+    @State private var beats: [Double] = []
+
+    var body: some View {
+        Group { if card { inCard } else { heartRate } }
+            .onAppear { if beats.isEmpty, let b = band.liveBPM { beats = [Double(b)] } }
+            .onChange(of: band.liveBPM) { _, b in
+                guard let b else { return }
+                beats.append(Double(b))
+                if beats.count > 90 { beats.removeFirst(beats.count - 90) }
+            }
+    }
+
+    private var inCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "heart.fill").font(.w(14)).foregroundStyle(Palette.heartRate)
+                            .symbolEffect(.pulse, isActive: band.liveBPM != nil).accessibilityHidden(true)
+                        Text("Heart rate").font(.w(14, .semibold)).foregroundStyle(.wText2)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text((band.liveBPM.map { "\($0)" } ?? "—").displayDigits).font(.wNum(46, .bold)).monospacedDigit()
+                            .foregroundStyle(band.liveBPM == nil ? Palette.textTertiary : Palette.textPrimary)
+                        Text(tr("bpm")).font(.w(15)).foregroundStyle(.wText2)
+                    }
+                    .numberAndUnit(tr("bpm"))
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 9) {
+                    Text(tr("Zone %lld", zone.map { $0 + 1 } ?? 0)).font(.w(15, .semibold)).foregroundStyle(.wText)
+                    HStack(spacing: 3) {
+                        ForEach(0..<5, id: \.self) { i in
+                            Capsule().fill(zone.map { i <= $0 } == true ? ZoneColor.all[i] : Palette.track).frame(width: 20, height: 5)
+                        }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if beats.count > 1 {
+                LiveLine(values: beats).frame(height: 90).padding(.top, 12).accessibilityHidden(true)
+            } else {
+                Text(tr("Your heart rate shows here while the band is on.")).font(.w(14)).foregroundStyle(.wText2)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            }
+        }
+        .newCard()
+    }
+
+    private var zone: Int? { band.liveBPM.flatMap { b in insights.zones?.zone(for: Double(b)) } }
+
+    /// WHOOP: the live line runs the width of the page behind the reading,
+    /// starting just after the number and fading in from that side.
+    private var heartRate: some View {
+        ZStack(alignment: .topLeading) {
+            LiveLine(values: beats)
+                .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
+                .mask {
+                    // The line itself fades in, so it never starts at a hard edge beside the number.
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22), .init(color: .black, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .padding(.top, -60)
+                }
+                .padding(.leading, 64).padding(.top, 8)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Heart rate").homeCaps(12.5)
+                Image(systemName: "heart.fill").font(.w(19)).foregroundStyle(Color(hex: 0x3D8FE0))
+                    .symbolEffect(.pulse, isActive: band.liveBPM != nil)
+                    .padding(.top, 8).accessibilityHidden(true)
+                Text((band.liveBPM.map { "\($0)" } ?? "—").displayDigits)
+                    .font(.wNum(34, .bold)).monospacedDigit()
+                    .foregroundStyle(band.liveBPM == nil ? Palette.textTertiary : Palette.textPrimary)
+                    .padding(.top, 2)
+                Text("bpm").homeCaps(10.5, color: Palette.textSecondary)
+                Text(tr("Zone %lld", zone.map { $0 + 1 } ?? 0)).font(.w(15)).foregroundStyle(.wText2)
+                    .padding(.top, 8)
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Capsule().fill(zone.map { i <= $0 } == true ? ZoneColor.all[i] : Palette.track)
+                            .frame(width: 20, height: 2)
+                    }
+                }
+                .padding(.top, 7)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 16)
+        .background { GridBackdrop() }
+    }
+}
+
+/// A reading, and where it sits on your own range.
+private struct RangeRow: View {
+    let tile: MonitorTile.Model
+
+    var body: some View {
+        let tone = tile.tone
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                VitalGlyph(kind: tile.symbol, size: 17).frame(width: 24, height: 24).foregroundStyle(.wText2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tr(tile.title)).font(.w(16, .semibold)).foregroundStyle(.wText).lineLimit(1).minimumScaleFactor(0.7)
+                    HStack(spacing: 6) {
+                        ChipMark(tone: tone)
+                        Text(tile.chip).font(.w(13)).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(tone.mark == nil ? Palette.textSecondary : tone.mark == "checkmark" ? tone.ink : Palette.textPrimary)
+                    }
+                }
+                Spacer(minLength: 4)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(tile.number ?? "—").font(.wNum(27, .bold)).monospacedDigit()
+                        .foregroundStyle(tile.number == nil ? Palette.textTertiary : Palette.textPrimary)
+                    if tile.number != nil { Text(tile.unit).font(.w(13)).foregroundStyle(.wText2) }
+                }
+                .fixedSize()
+                .numberAndUnit(tile.number == nil ? nil : tile.unit)
+                Image(systemName: "chevron.forward").font(.w(12, .semibold)).foregroundStyle(.wText3).accessibilityHidden(true)
+            }
+            if let b = bar { RangeBar(value: b.value, low: b.low, high: b.high, most: tile.vital == nil ? 100 : nil, ink: tone.ink) }
+        }
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var bar: (value: Double, low: Double, high: Double)? {
+        guard let v = tile.vital else { return tile.spo2.map { (value: $0, low: 95, high: 100) } }
+        guard let x = v.latest, let lo = v.low, let hi = v.high else { return nil }
+        return (value: x, low: lo, high: hi)
+    }
+}
+
+/// The usual range as the bright part of a line, with last night's reading as a dot.
+private struct RangeBar: View {
+    let value: Double
+    let low: Double
+    let high: Double
+    /// The top of the scale where a reading can't go past it.
+    let most: Double?
+    let ink: Color
+
+    var body: some View {
+        let wide = max(high - low, 0.1)
+        let from = min(low - wide * 0.8, value - wide * 0.15), to = most ?? max(high + wide * 0.8, value + wide * 0.15)
+        GeometryReader { g in
+            let x = { (v: Double) -> CGFloat in 7 + (g.size.width - 14) * CGFloat((v - from) / (to - from)) }
+            let span = max(6, x(high) - x(low))
+            ZStack {
+                Capsule().fill(Palette.track).frame(height: 6)
+                Capsule().fill(Palette.textPrimary.opacity(0.26)).frame(width: span, height: 6).position(x: x(low) + span / 2, y: 7)
+                Circle().fill(ink).overlay(Circle().stroke(Palette.cardBottom, lineWidth: 2)).frame(width: 12, height: 12).position(x: x(value), y: 7)
+            }
+        }
+        .frame(height: 14)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+}
+
 /// One Health Monitor tile, as WHOOP's: icon and caps
 /// title, big value with a small unit, and a tinted chip that says where last night
 /// sat against your range: "✓ within 63 - 67", "✓ low < 17.6", "! high > 67".
@@ -288,32 +469,37 @@ struct MonitorTile: View {
         let unit: String
         var spo2: Double? = nil
         var spo2Day: Date? = nil
+        /// The full name, where there is room for it.
+        var title: String { vital.map { $0.metric.title } ?? metric }
     }
     let tile: Model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                VitalGlyph(kind: tile.symbol).frame(width: 24, height: 20).foregroundStyle(.wText2)
-                Text(tr(tile.metric)).homeCaps(10.3).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: 6) {
+                VitalGlyph(kind: tile.symbol).frame(width: 21, height: 20).foregroundStyle(.wText2)
+                // "(from baseline)" stays together on its line.
+                Text(tr(tile.metric).replacingOccurrences(of: "(from ", with: "(from\u{A0}")).homeCaps(9.7, color: Palette.textSecondary)
+                    .minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 10)
+            .frame(minHeight: 20).padding(.trailing, -6)
+            Spacer(minLength: 8)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(tile.number ?? "--").font(.wNum(34, .bold)).monospacedDigit()
                     .foregroundStyle(.wText)
-                if tile.number != nil { Text(tile.unit).font(.w(15)).foregroundStyle(.wText) }
+                if tile.number != nil { Text(tile.unit).font(tile.unit == "%" ? .wNum(20, .semibold) : .w(15)).foregroundStyle(.wText) }
                 if let d = tile.spo2Day, tile.number != nil {
                     Text(d.wFormatted(.dateTime.day().month(.abbreviated)))
                         .font(.w(11)).foregroundStyle(.wText3).padding(.leading, 4)
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            .environment(\.layoutDirection, .leftToRight)
+            .numberAndUnit(tile.number == nil ? nil : tile.unit)
             Spacer(minLength: 8)
             RangeChip(tile: tile)
         }
-        .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 12)
-        .frame(maxWidth: .infinity, minHeight: 127, alignment: .topLeading)
+        .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 10)
+        .frame(maxWidth: .infinity, minHeight: 125, alignment: .topLeading)
         .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -347,6 +533,8 @@ struct ChipMark: View {
         case "checkmark"?:
             ChipTick().stroke(tone.ink, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                 .frame(width: 7, height: 5.5).accessibilityHidden(true)
+                // A tick is the same way round in Arabic.
+                .environment(\.layoutDirection, .leftToRight)
         case .some:
             Text(verbatim: "!").font(.wNum(10.75, .bold)).foregroundStyle(tone.ink).accessibilityHidden(true)
         case nil:
@@ -404,6 +592,8 @@ extension MonitorTile.Model {
         if let v = vital {
             switch v.status {
             case .inRange: return tr("within %@", range)
+            // Skin temperature names the whole range, as WHOOP does.
+            case .near: return tr("near %@", v.metric == .skinTemp ? range : ltr(num(v.nearestEdge)))
             case .above: return v.severe ? tr("very elevated > %@", ltr(num(v.wideHigh))) : tr("high > %@", ltr(num(v.high)))
             case .below: return v.severe ? tr("very low < %@", ltr(num(v.wideLow))) : tr("low < %@", ltr(num(v.low)))
             case .calibrating, .none: return tr("Calibrating range")
@@ -419,7 +609,8 @@ extension MonitorTile.Model {
     /// "63 - 67" in the vital's own precision.
     var range: String {
         guard let v = vital, v.low != nil, v.high != nil else { return "" }
-        return ltr(num(v.low) + " - " + num(v.high))
+        // "to", because a dash between signed numbers reads as a minus.
+        return ltr(num(v.low) + (v.metric == .skinTemp && !AppLanguage.isArabic ? " to " : " - ") + num(v.high))
     }
 
     private func num(_ x: Double?) -> String {
@@ -555,6 +746,7 @@ private struct VitalInfoCard: View {
         switch v.status {
         case .calibrating, .none: return tr("Your range is learned after 7 nights with the band in the last 30 days. Then each morning shows whether last night was below, within or above it.")
         case .inRange: return tr("Last night was within your usual range (%@).", tile.range)
+        case .near: return tr("Last night was just outside your usual range (%@).", tile.range)
         case .above: return tr("Last night was above your usual range (%@).", tile.range)
         case .below: return tr("Last night was below your usual range (%@).", tile.range)
         }
@@ -566,7 +758,7 @@ private struct GridBackdrop: View {
     var body: some View {
         Canvas { ctx, size in
             var p = Path()
-            let step: CGFloat = 20
+            let step: CGFloat = 14.6
             stride(from: 0, through: size.width, by: step).forEach { x in p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: size.height)) }
             stride(from: 0, through: size.height, by: step).forEach { y in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y)) }
             ctx.stroke(p, with: .color(Palette.textPrimary.opacity(0.05)), lineWidth: 1)
@@ -584,7 +776,10 @@ private struct LiveLine: View {
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 10, h = g.size.height
-            let lo = (values.min() ?? 60) - 10, hi = (values.max() ?? 100) + 10
+            // At least 60 bpm tall, centred on the beats: a beat or two of change stays a near-flat line.
+            let mid = ((values.min() ?? 60) + (values.max() ?? 100)) / 2
+            let half = max(30, ((values.max() ?? 100) - (values.min() ?? 60)) / 2 + 10)
+            let lo = mid - half, hi = mid + half
             let pts: [CGPoint] = values.isEmpty ? [] : values.enumerated().map { i, v in
                 let x = values.count == 1 ? 0 : w * CGFloat(i) / CGFloat(values.count - 1)
                 return CGPoint(x: values.count == 1 ? w : x, y: h * (1 - CGFloat((v - lo) / max(1, hi - lo))))
@@ -602,7 +797,8 @@ private struct LiveLine: View {
                     Path { p in p.addLines(pts) }.stroke(blue, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
                 }
                 if let last = pts.last {
-                    Circle().fill(.white).frame(width: 12, height: 12).position(last)
+                    Circle().fill(Color.black.opacity(0.35)).frame(width: 15, height: 15).position(last)
+                    Circle().fill(.white).frame(width: 8, height: 8).position(last)
                 }
                 ScrubLayer(count: pts.count, point: { pts[$0] }, readout: { (Fmt.bpm(values[$0]), nil) },
                            color: { _ in blue }, bottom: h, width: g.size.width, ticks: false)

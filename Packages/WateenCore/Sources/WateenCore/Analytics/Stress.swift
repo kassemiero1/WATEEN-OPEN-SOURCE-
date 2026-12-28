@@ -16,7 +16,7 @@ import Foundation
 // alerts and notices can leave them out.
 // Bands: 0-0.9 low, 1-1.9 medium, 2-3 high.
 
-public struct StressPoint: Hashable, Sendable, Identifiable {
+public struct StressPoint: Hashable, Sendable, Identifiable, Codable {
     /// The minute this reading belongs to (scored over the 5 minutes ending with it).
     public let time: Date
     /// nil without enough heart-rate data.
@@ -29,7 +29,7 @@ public struct StressPoint: Hashable, Sendable, Identifiable {
     public func readAt(now: Date = .now) -> Date { min(now, time.addingTimeInterval(StressMonitor.step)) }
 }
 
-public struct StressDay: Sendable, Equatable {
+public struct StressDay: Sendable, Equatable, Codable {
     public let points: [StressPoint]
     public init(points: [StressPoint]) { self.points = points }
     public var latest: StressPoint? { points.last { $0.value != nil } }
@@ -64,6 +64,13 @@ public enum StressMonitor {
             v = atRest + (hr - restingHR) / hrOnlyStep
         }
         return min(3, max(0, v))
+    }
+
+    /// Minutes of high stress in a usual day: the mean of `days`, each one's points up to the
+    /// same time of day. Nil until two of them have half an hour of readings.
+    public static func typicalHigh(_ days: [[StressPoint]]) -> Double? {
+        let read = days.map { StressDay(points: $0.filter { $0.value != nil }) }.filter { Double($0.points.count) * step >= 1800 }
+        return read.count < 2 ? nil : Stats.mean(read.map(\.highMinutes))
     }
 
     /// Points for every minute with data in `epochs` (skip sleep: pass waking epochs only).

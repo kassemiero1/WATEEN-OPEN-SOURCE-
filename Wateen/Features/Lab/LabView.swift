@@ -16,11 +16,15 @@ struct LabView: View {
         return .trends
     }()
     @Query(sort: \IntakeEntry.date) private var entries: [IntakeEntry]
-    @AppStorage(SettingsKey.caffeineHalfLife) private var halfLife = 5.0
     @ObservedObject private var insights = BandInsights.shared
-    @ObservedObject private var band = BandHub.ble
+    @AppStorage(NewDesign.key) private var newDesign = true
 
-    var body: some View { bodyCore.featureIntro(.lb) }
+    var body: some View {
+        Group {
+            if newDesign { NewLabView(entries: entries) } else { bodyCore }
+        }
+        .featureIntro(.lb)
+    }
 
     @ViewBuilder private var bodyCore: some View {
         ScrollView {
@@ -52,7 +56,7 @@ struct LabView: View {
                 case .patterns: PatternsSection(entries: entries)
                 case .learn: LearnSection()
                 case .scoreboard: ScoreboardSection()
-                case .data: data
+                case .data: LabDataSection(entries: entries)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
@@ -126,10 +130,15 @@ struct LabView: View {
             }
         }
     }
+}
 
-    // MARK: Data
+/// The data itself: the Lab's Data tab, or the new design's Your data page.
+struct LabDataSection: View {
+    let entries: [IntakeEntry]
+    @AppStorage(SettingsKey.caffeineHalfLife) private var halfLife = 5.0
+    @ObservedObject private var band = BandHub.ble
 
-    @ViewBuilder private var data: some View {
+    @ViewBuilder var body: some View {
         VStack(spacing: 0) {
             ShareLink(item: CSVExport(entries: entries), preview: SharePreview("Wateen log.csv")) {
                 dataRow("Export as CSV", tr("%lld entries", entries.count), symbol: "doc.text")

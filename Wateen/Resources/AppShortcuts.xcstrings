@@ -6,7 +6,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "سجّل موية في ${applicationName}"
+            "value": "سجّل ماء في ${applicationName}"
           }
         }
       }
@@ -16,7 +16,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أضف موية في ${applicationName}"
+            "value": "أضف ماء في ${applicationName}"
           }
         }
       }
@@ -56,7 +56,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "كم تعافيي في ${applicationName}"
+            "value": "كم تعافيّ في ${applicationName}"
           }
         }
       }

@@ -2,6 +2,30 @@ import Charts
 import SwiftUI
 import WateenCore
 
+/// Swift Charts writes its own axis labels in the phone's digits and calendar (Hijri on
+/// a Saudi iPhone). These write them in the app's own, like the rest of the page.
+@AxisContentBuilder
+func numberAxis(_ values: AxisMarkValues = .automatic) -> some AxisContent {
+    AxisMarks(values: values) { v in
+        AxisGridLine()
+        AxisValueLabel {
+            if let n = v.as(Double.self) ?? v.as(Int.self).map(Double.init) { Text(verbatim: String(format: "%g", n).displayDigits) }
+        }
+    }
+}
+
+/// Dates along the bottom: day and month, or month and year when the chart covers many months.
+@AxisContentBuilder
+func dateAxis(_ first: Date?, _ last: Date?) -> some AxisContent {
+    let long = (last ?? .now).timeIntervalSince(first ?? .now) > 300 * 86_400
+    AxisMarks(values: .automatic(desiredCount: 4)) { v in
+        AxisGridLine()
+        AxisValueLabel {
+            if let d = v.as(Date.self) { Text(Fmt.format(d, long ? .dateTime.month(.abbreviated).year() : .dateTime.day().month(.abbreviated))) }
+        }
+    }
+}
+
 /// Strain bars (0-21) with recovery dots for the last 7 days.
 struct WeekStrainChart: View {
     let week: [DaySummary]
@@ -58,7 +82,8 @@ struct HRVMonthChart: View {
             }
         }
         .chartScrub($scrub)
-        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+        .chartYAxis { numberAxis() }
+        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { v in AxisValueLabel { if let d = v.as(Date.self) { Text(Fmt.format(d, .dateTime.day().month(.abbreviated))) } } } }
         .accessibilityRepresentation {
             Text(tr("HRV for the last 30 nights") + (points.last.map { "، " + tr("Last night %@", Fmt.ms($0.ms)) } ?? ""))
         }

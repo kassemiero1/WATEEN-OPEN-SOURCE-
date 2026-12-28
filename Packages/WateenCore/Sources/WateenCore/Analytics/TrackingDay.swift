@@ -7,7 +7,7 @@ import Foundation
 /// With no sleep recorded (band off, or awake all night) the day falls back to
 /// the calendar, so a missing night never makes one day run for days.
 public enum TrackingDay {
-    public struct Span: Sendable, Equatable, Hashable {
+    public struct Span: Sendable, Equatable, Hashable, Codable {
         /// The day it belongs to (start of the calendar day you woke on).
         public let label: Date
         /// When you fell asleep the night before (or midnight with no night).

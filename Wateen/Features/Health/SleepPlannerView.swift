@@ -1,99 +1,88 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 import WateenCore
 
 // MARK: - Sleep planner. The alarm lives here.
 //
-// Tonight's bedtime for tomorrow's goal, time in bed, the band alarm with its
-// mode (Exact time / Sleep goal / In the green) and wake-by time, and a
-// Schedule with a wake time for each weekday.
+// Tonight on a 24-hour dial, a card for each goal with its own bedtime, what to do and when,
+// how the time in bed is made up, a wake time for each weekday, and the band alarm with its mode.
+
+/// "TONIGHT ----": small capitals and a line.
+struct SectionLine: View {
+    let title: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(tr(title)).homeCaps(13, color: Palette.textSecondary).accessibilityAddTraits(.isHeader)
+            Rectangle().fill(.wSeparator).frame(height: 1)
+        }
+    }
+}
 
 struct SleepPlannerView: View {
+    var body: some View { TimelineView(.everyMinute) { SleepPlannerContent(clock: $0.date) }.featureIntro(.sp) }
+}
+
+private struct SleepPlannerContent: View {
+    let clock: Date
     @Query(sort: \IntakeEntry.date) private var entries: [IntakeEntry]
+    // Redrawn when tonight's need changes.
+    @ObservedObject private var insights = BandInsights.shared
     @AppStorage(SleepGoal.key) private var goalRaw = SleepGoal.perform.rawValue
+    @AppStorage(SettingsKey.sleepNeed) private var need = 8.0
     @AppStorage(SettingsKey.alarmOn) private var alarmOn = false
+    @AppStorage(SettingsKey.phoneAlarmOn) private var phoneAlarmOn = false
     @AppStorage(SettingsKey.alarmMinutes) private var alarmMinutes = 7 * 60
     @AppStorage(SettingsKey.alarmDays) private var dayMask = 0
     @AppStorage(SettingsKey.usualWake) private var usualWake = 7 * 60
+    @AppStorage(SettingsKey.windDownReminder) private var reminder = false
+    @AppStorage(SettingsKey.featureCaffeine) private var caffeineOn = true
     @AppStorage(AlarmMode.key) private var modeRaw = AlarmMode.exact.rawValue
-    @State private var pickGoal = false
-    @State private var pickMode = false
+    @State private var schedule = WakeSchedule.minutes
+    @State private var nights = BandStore.shared.nights().count
     @State private var pickTime = false
     @State private var showSchedule = false
+    @State private var editing: Weekday?
     @State private var status: String?
     @State private var buzzing = false
 
-    @State private var scheduleOn = !WakeSchedule.minutes.isEmpty
+    private struct Weekday: Identifiable { let id: Int }
     private var goal: SleepGoal { SleepGoal(rawValue: goalRaw) ?? .perform }
     private var mode: AlarmMode { AlarmMode(rawValue: modeRaw) ?? .exact }
 
-    var body: some View { bodyCore.featureIntro(.sp) }
-
-    @ViewBuilder private var bodyCore: some View {
-        let plan = SleepPlanner.plan(entries: entries, now: .now)
-        let inBed = plan.wake.timeIntervalSince(plan.bedtime) / 3600
+    var body: some View {
+        let now = max(clock, Date.now)
+        let plan = SleepPlanner.plan(entries: entries, now: now, goal: goal)
+        // Past bedtime: bed is now, and the night is shorter than the goal.
+        let late = now > plan.bedtime.addingTimeInterval(300)
         ScrollView {
-            VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 8) {
-                        Button { showSchedule = true } label: {
-                            Image(systemName: "calendar.badge.clock").font(.w(22, .light))
-                                .frame(width: 54, height: 54)
-                                .overlay(Circle().stroke(Palette.textPrimary, lineWidth: 2))
-                        }
-                        .buttonStyle(.plain).foregroundStyle(.wText)
-                        .accessibilityLabel(tr("Schedule"))
-                        Text(tr(scheduleOn ? "On" : "Off")).homeCaps(11, color: scheduleOn ? Palette.textPrimary : Palette.textSecondary)
-                            .padding(.horizontal, 12).frame(height: 28)
-                            .background(Palette.textPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    }
+            VStack(spacing: 16) {
+                SleepDial(bed: late ? now : plan.bedtime, wake: plan.wake, late: late)
+                HStack(spacing: 0) {
+                    bigTime(late ? tr("Now") : plan.bedtime.wTime, "In bed", "moon.zzz.fill", Palette.sleep, lit: false)
+                    Rectangle().fill(.wSeparator).frame(width: 1, height: 44)
+                    bigTime(plan.wake.wTime, "Wake up", "sun.max.fill", late ? Palette.recoveryLow : Palette.caution, lit: late)
                 }
-                WateenMarkView(size: 48).padding(.top, 4)
-                Text(headline(plan))
-                    .font(.w(23, .regular)).foregroundStyle(.wText)
-                    .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.top, 22)
-
-                VStack(spacing: 12) {
-                    Text("Tomorrow I want to").homeCaps(13, color: Palette.textSecondary)
-                    ZStack {
-                        Rectangle().fill(Palette.textPrimary.opacity(0.25)).frame(height: 1).padding(.horizontal, -16)
-                        Button { pickGoal = true } label: {
-                            Text(tr(goal.title)).homeCaps(13)
-                                .padding(.horizontal, 24).frame(height: 48)
-                                .background(Color(light: 0xE4E8EC, dark: 0x1B2026), in: Capsule())
-                                .overlay(Capsule().stroke(Palette.textPrimary, lineWidth: 2))
-                        }
-                        .buttonStyle(.plain)
-                    }
+                if late {
+                    Text(tr("In bed now, you get %@ less than your goal. Sleep soon, or set a later wake time.", Fmt.duration(hours: now.timeIntervalSince(plan.bedtime) / 3600)))
+                        .font(.w(14)).foregroundStyle(.wText2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 48)
 
-                HStack(alignment: .top) {
-                    bigTime(plan.bedtime, "Suggested time to bed")
-                    Spacer()
-                    bigTime(plan.wake, "Your wake time")
-                }
-                .padding(.horizontal, 6).padding(.top, 52)
+                SectionLine(title: "Tomorrow I want to").padding(.top, 12)
+                goals(now)
 
-                bedBar(inBed, plan).padding(.top, 4)
+                SectionLine(title: "Tonight").padding(.top, 12)
+                TonightSteps(now: now, plan: plan, caffeineOn: caffeineOn, reminder: $reminder)
+                needCard(now, plan)
 
-                alarmCard(plan).padding(.top, 40).padding(.horizontal, -16)
-                if let status { Text(tr(status)).font(.w(.footnote)).foregroundStyle(.wText2).padding(.top, 10) }
+                SectionLine(title: "Wake times this week").padding(.top, 12)
+                wakeWeek(plan.wake)
 
-                NavigationLink { AlarmView() } label: {
-                    HStack {
-                        Text("Alarm settings").homeCaps(12.5)
-                        Spacer()
-                        Text("Strength, repeat, iPhone alarm").font(.w(13)).foregroundStyle(.wText2)
-                        Image(systemName: "chevron.forward").font(.w(12, .semibold)).foregroundStyle(.wText3)
-                    }
-                    .padding(16)
-                    .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain).padding(.top, 16)
+                SectionLine(title: "Alarm").padding(.top, 12)
+                alarmCard(now)
+                if let status { Text(tr(status)).font(.w(13)).foregroundStyle(.wText2).frame(maxWidth: .infinity, alignment: .leading) }
             }
-            .padding(.horizontal, 16).padding(.bottom, 30)
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 30)
         }
         .background(
             LinearGradient(colors: [Color(light: 0xD5DCE2, dark: 0x3A4650), Color(light: 0xEEF1F4, dark: 0x0C0F12)],
@@ -109,189 +98,273 @@ struct SleepPlannerView: View {
                 }
             }
         }
-        .sheet(isPresented: $pickGoal) { goalSheet }
-        .sheet(isPresented: $pickMode) { modeSheet }
         .sheet(isPresented: $pickTime) {
-            NavigationStack {
-                VStack(spacing: 16) {
-                    TimeWheelPicker(minutes: $alarmMinutes).frame(maxWidth: .infinity)
-                    Text("The latest the alarm goes off. Days on your Schedule use their own time.").font(.w(.footnote)).foregroundStyle(.wText2)
-                        .multilineTextAlignment(.center)
-                    Spacer()
-                }
-                .padding(20)
-                .navigationTitle(tr("Wake by")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { pickTime = false; arm() } } }
-            }
-            .presentationDetents([.medium])
+            timeSheet(tr("Wake by"), $alarmMinutes, note: "The latest the alarm goes off. Days on your Schedule use their own time.") { pickTime = false; arm() }
         }
-        .sheet(isPresented: $showSchedule, onDismiss: { scheduleOn = !WakeSchedule.minutes.isEmpty }) { NavigationStack { SleepScheduleView() } }
+        .sheet(item: $editing) { d in
+            timeSheet(Fmt.calendar.weekdaySymbols[d.id - 1], Binding(get: { schedule[d.id] ?? usualWake }, set: { schedule[d.id] = $0 })) {
+                // Opening it and touching Done keeps the time shown as this day's own.
+                if schedule[d.id] == nil { schedule[d.id] = usualWake }
+                WakeSchedule.minutes = schedule; editing = nil; follow()
+            }
+        }
+        .onChange(of: editing?.id) { _, open in if open == nil { schedule = WakeSchedule.minutes } }
+        .sheet(isPresented: $showSchedule, onDismiss: { schedule = WakeSchedule.minutes }) { NavigationStack { SleepScheduleView() } }
         .onChange(of: alarmOn) { _, on in
             if on && dayMask == 0 { dayMask = (1...7).reduce(0) { $0 | (1 << $1) } }
             arm()
         }
         .onChange(of: modeRaw) { arm() }
-        .onChange(of: goalRaw) { SleepPlanner.syncReminder() }
-    }
-
-    private func headline(_ plan: SleepPlan) -> String {
-        let bed = plan.bedtime.wTime
-        switch goal {
-        case .peak: return tr("Go to bed at %@ tonight to get all the sleep you need.", bed)
-        case .perform: return tr("Go to bed at %@ tonight to get 85%% of your sleep need.", bed)
-        case .getBy: return tr("Go to bed at %@ tonight to get by tomorrow.", bed)
-        case .consistency: return tr("Go to bed at %@ tonight to keep your schedule steady.", bed)
-        case .improve: return tr("Go to bed at %@ tonight to sleep a little more than last week.", bed)
+        .onChange(of: goalRaw) { follow() }
+        .onChange(of: need) { follow() }
+        .onChange(of: reminder) { _, on in
+            guard on else { SleepPlanner.syncReminder(); return }
+            Task {
+                let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+                if !ok { reminder = false }
+                SleepPlanner.syncReminder()
+            }
         }
+        .onReceive(insights.$updated) { _ in nights = BandStore.shared.nights().count }
     }
 
-    private func bigTime(_ d: Date, _ label: String) -> some View {
-        VStack(spacing: 6) {
-            Text(d.wTime.displayDigits).font(.wNum(38, .bold)).monospacedDigit().foregroundStyle(.wText)
+    private func timeSheet(_ title: String, _ minutes: Binding<Int>, note: String? = nil, done: @escaping () -> Void) -> some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                TimeWheelPicker(minutes: minutes).frame(maxWidth: .infinity)
+                if let note { Text(tr(note)).font(.w(.footnote)).foregroundStyle(.wText2).multilineTextAlignment(.center) }
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) } }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func bigTime(_ time: String, _ label: String, _ symbol: String, _ color: Color, lit: Bool) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.w(13)).foregroundStyle(color).accessibilityHidden(true)
+                Text(tr(label)).homeCaps(12, color: Palette.textSecondary)
+            }
+            Text(time.displayDigits).font(.wNum(32, .bold)).monospacedDigit().foregroundStyle(lit ? color : Palette.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(tr(label)).homeCaps(12, color: Palette.textSecondary).multilineTextAlignment(.center)
-                .frame(maxWidth: 150)
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
-    /// WHOOP-084: dotted drops from the two times, the hatched time-in-bed bar with its
-    /// length in a pill, and the dashed OPTIMAL bracket under it.
-    private func bedBar(_ inBed: Double, _ plan: SleepPlan) -> some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                HStack {
-                    DottedDrop().frame(width: 2, height: 52)
-                    Spacer()
-                    DottedDrop().frame(width: 2, height: 52)
+    // MARK: Goals
+
+    private func goals(_ now: Date) -> some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(SleepGoal.allCases) { g in
+                        let on = g == goal
+                        let at = SleepPlanner.plan(entries: entries, now: now, goal: g)
+                        Button { goalRaw = g.rawValue } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(tr(g.title)).font(.w(15, .semibold)).foregroundStyle(.wText)
+                                Text(tr(g.detail)).font(.w(12)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 6)
+                                Text(tr("Bed by %@", at.bedtime.wTime)).font(.w(13, .semibold)).foregroundStyle(on ? Palette.sleep : Palette.textPrimary)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .multilineTextAlignment(.leading)
+                            .padding(14).frame(width: 148, alignment: .leading).frame(maxHeight: .infinity)
+                            .background(on ? AnyShapeStyle(Palette.sleep.opacity(0.16)) : AnyShapeStyle(WCardFill()), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Palette.sleep : .clear, lineWidth: 1.6))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .id(g)
+                    }
                 }
-                .padding(.horizontal, 34)
-                Text("Time in bed").homeCaps(12).padding(.top, 28)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
             }
-            ZStack {
-                HatchBar().frame(height: 30).padding(.horizontal, 34)
-                Text(Fmt.duration(hours: inBed).displayDigits).font(.wNum(20, .bold)).monospacedDigit().foregroundStyle(.wText)
-                    .padding(.horizontal, 22).frame(height: 44)
-                    .background(Color(light: 0xE8ECEF, dark: 0x14181C), in: Capsule())
-                    .overlay(Capsule().stroke(Palette.textPrimary, lineWidth: 2.5))
+            .onAppear { reader.scrollTo(goal, anchor: .center) }
+        }
+        .padding(.horizontal, -16)
+    }
+
+    // MARK: Why this long
+
+    /// How the time in bed is made up.
+    private func needCard(_ now: Date, _ plan: SleepPlan) -> some View {
+        let tonight = SleepPlanner.tonight(now: now)
+        let full = tonight?.total ?? need, target = SleepPlanner.targetHours(now: now, goal: goal)
+        let bed = plan.wake.timeIntervalSince(plan.bedtime) / 3600
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Why this long")).font(.w(17, .semibold)).foregroundStyle(.wText).accessibilityAddTraits(.isHeader)
+            Stepper(value: $need, in: 6...10, step: 0.25) {
+                HStack {
+                    Text(tr("Your usual need")).font(.w(15)).foregroundStyle(.wText)
+                    Spacer()
+                    Text(Fmt.duration(hours: need)).font(.wNum(15, .semibold)).monospacedDigit().foregroundStyle(.wText2)
+                }
             }
-            ZStack(alignment: .bottom) {
-                DashedBracket().stroke(Palette.sleep.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .frame(height: 50).padding(.horizontal, 34)
-                    .environment(\.layoutDirection, .leftToRight)
-                Text("Optimal").homeCaps(13, color: Palette.sleep)
-                    .offset(y: 8)
+            if let t = tonight {
+                line(tr("Today's strain"), "+" + Fmt.duration(hours: t.strain))
+                line(tr("Sleep debt"), "+" + Fmt.duration(hours: t.debt))
+                if t.nap > 1.0 / 60 { line(tr("Naps"), "−" + Fmt.duration(hours: t.nap)) }
+                Divider().overlay(.wSeparator)
+                line(tr("Tonight's need"), Fmt.duration(hours: full), strong: true)
             }
-            Text("\(plan.bedtime.wTime) – \(plan.wake.wTime)".displayDigits)
-                .font(.wNum(15, .semibold)).monospacedDigit().foregroundStyle(Palette.sleep).padding(.top, 16)
+            if target < full - 0.01 { line(tr("Your goal, %@", tr(goal.title)), "−" + Fmt.duration(hours: full - target)) }
+            line(tr("Time to fall asleep"), "+" + Fmt.duration(hours: bed - target))
+            Divider().overlay(.wSeparator)
+            line(tr("Time in bed"), Fmt.duration(hours: bed), strong: true)
+            Text(tr(tonight != nil ? "Strain and naps update through the day. From bedtime the plan stays as it is until you wake."
+                    : "Strain, sleep debt and naps are added once the band has a recent night."))
+                .font(.w(12)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func line(_ title: String, _ value: String, strong: Bool = false) -> some View {
+        HStack {
+            Text(title).font(.w(15, strong ? .semibold : .regular)).foregroundStyle(strong ? Palette.textPrimary : Palette.textSecondary)
+            Spacer()
+            Text(value.displayDigits).font(.wNum(15, .semibold)).monospacedDigit().foregroundStyle(.wText)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func alarmCard(_ plan: SleepPlan) -> some View {
-        let wakeBy = BandAlarmSync.wakeBy()
-        let wakeByText = Fmt.time(minutesOfDay: wakeBy)
-        let early = Fmt.time(minutesOfDay: (wakeBy - 30 + 1440) % 1440)
-        return VStack(spacing: 22) {
-            HStack {
-                Image(systemName: "applewatch.radiowaves.left.and.right").font(.w(26, .light)).foregroundStyle(.wText)
-                    .frame(width: 60, alignment: .leading).accessibilityHidden(true)
-                Spacer()
-                Text("Alarm").homeCaps(15)
-                Spacer()
-                Toggle(tr("Alarm"), isOn: $alarmOn).labelsHidden().tint(Palette.recoveryHigh).frame(width: 60, alignment: .trailing)
+    // MARK: Wake times
+
+    /// The next seven mornings, each with its wake time. Touch one to change it.
+    private func wakeWeek(_ next: Date) -> some View {
+        let cal = Fmt.calendar, arabic = AppLanguage.isArabic
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    let day = cal.date(byAdding: .day, value: i, to: cal.startOfDay(for: next))!
+                    let d = cal.component(.weekday, from: day)
+                    let own = schedule[d], at = own ?? usualWake
+                    let name = cal.weekdaySymbols[d - 1]
+                    let time = cal.date(bySettingHour: at / 60, minute: at % 60, second: 0, of: day) ?? day
+                    Button { editing = Weekday(id: d) } label: {
+                        VStack(spacing: 6) {
+                            Text(verbatim: arabic ? String(name.trimmingPrefix("ال")) : String(name.prefix(3)))
+                                .homeCaps(arabic ? 9 : 11, color: i == 0 ? Palette.sleep : Palette.textSecondary).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(Fmt.shortTime(time)).font(.wNum(16, .bold)).monospacedDigit().foregroundStyle(own != nil ? Palette.textPrimary : Palette.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(verbatim: at < 720 ? (arabic ? "ص" : "AM") : (arabic ? "م" : "PM")).font(.w(10)).foregroundStyle(.wText2)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(i == 0 ? Palette.sleep.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(name + ". " + time.wTime)
+                    .accessibilityAddTraits(.isButton)
+                }
             }
-            HStack(spacing: 14) {
-                alarmBox("Alarm set to", tr(mode.title)) { pickMode = true }
-                alarmBox("Wake time set to", wakeByText) { pickTime = true }
+            Button { showSchedule = true } label: {
+                HStack {
+                    Text(tr("Edit the whole week")).font(.w(15, .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.w(12, .semibold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(Palette.sleep).padding(.vertical, 8).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).padding(.horizontal, 8).padding(.top, 6)
+            Text(tr(alarmOn || phoneAlarmOn ? "The brighter times are your own; the alarm uses them. Other days use your usual time."
+                    : "The brighter times are your own. Other days use your usual time."))
+                .font(.w(12)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 14)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: Alarm
+
+    private func alarmCard(_ now: Date) -> some View {
+        let by = BandAlarmSync.wakeBy(now: now), byText = Fmt.time(minutesOfDay: by)
+        let early = Fmt.time(minutesOfDay: (by - 30 + 1440) % 1440)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Button { pickTime = true } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("Wake by")).homeCaps(11, color: Palette.textSecondary)
+                        Text(byText).font(.wNum(36, .bold)).monospacedDigit().foregroundStyle(.wText)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!alarmOn).opacity(alarmOn ? 1 : 0.5)
+                Spacer()
+                Toggle(tr("Alarm"), isOn: $alarmOn).labelsHidden().tint(Palette.recoveryHigh)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("Choose your alarm mode")).font(.w(15, .semibold)).foregroundStyle(.wText)
+                ForEach(AlarmMode.allCases) { modeCard($0) }
             }
             .opacity(alarmOn ? 1 : 0.5)
-            Text(mode == .exact ? tr("Wakes you at %@.", wakeByText)
-                 : mode == .sleepGoal ? tr("Wakes you between %@ and %@ once you've slept your goal, or at %@ at the latest.", early, wakeByText, wakeByText)
-                 : tr("Wakes you between %@ and %@ once your recovery is in the green, or at %@ at the latest.", early, wakeByText, wakeByText))
-                .font(.w(14)).foregroundStyle(.wText2).multilineTextAlignment(.center)
+            Text(mode == .exact ? tr("Wakes you at %@.", byText)
+                 : mode == .sleepGoal ? tr("Wakes you between %@ and %@ once you've slept your goal, or at %@ at the latest.", early, byText, byText)
+                 : tr("Wakes you between %@ and %@ once your recovery is in the green, or at %@ at the latest.", early, byText, byText))
+                .font(.w(14)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true)
+            if mode != .exact {
+                Text(tr("Smart modes move the buzz earlier, never later, using what the band records tonight. The band must stay connected overnight; if it can't sync, it wakes you at your wake-by time."))
+                    .font(.w(12)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 10) {
                 Button { Task { buzzing = true; status = await testBuzz(); buzzing = false } } label: { Label { Text("Test buzz") } icon: { Image(systemName: "waveform").accessibilityHidden(true) } }
                     .buttonStyle(.wWell).disabled(buzzing)
-                Button { Task { status = await BandBuzz.stop() } } label: { Label("Stop buzz", systemImage: "stop.fill") }
+                Button { Task { status = await BandBuzz.stop() } } label: { Label { Text("Stop buzz") } icon: { Image(systemName: "stop.fill").accessibilityHidden(true) } }
                     .buttonStyle(.wWell)
             }
+            Divider().overlay(.wSeparator)
+            NavigationLink { AlarmView() } label: {
+                HStack(spacing: 8) {
+                    Text("Alarm settings").font(.w(15, .semibold)).foregroundStyle(.wText)
+                    Spacer()
+                    Text("Strength, repeat, iPhone alarm").font(.w(13)).foregroundStyle(.wText2).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.forward").font(.w(12, .semibold)).foregroundStyle(.wText3).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 24).padding(.vertical, 28)
-        .background(Color(light: 0xDCE2E7, dark: 0x3A4650), in: UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
+        .padding(16)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func alarmBox(_ label: String, _ value: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Text(tr(label)).homeCaps(12.5, color: Palette.textSecondary)
-                Text(value.displayDigits).homeCaps(15).lineLimit(1).minimumScaleFactor(0.7)
+    /// WHOOP's big choice: the mode and one line about it.
+    private func modeCard(_ m: AlarmMode) -> some View {
+        let on = m == mode, locked = nights < m.nightsNeeded
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button { modeRaw = m.rawValue } label: {
+            VStack(spacing: 5) {
+                HStack(spacing: 7) {
+                    if locked { Image(systemName: "lock.fill").font(.w(11)).foregroundStyle(.wText2).accessibilityHidden(true) }
+                    Text(tr(m.title)).homeCaps(14, color: locked ? Palette.textSecondary : Palette.textPrimary)
+                }
+                Text(locked ? tr("Unlocks after %lld nights with the band.", m.nightsNeeded) : tr(m.short))
+                    .font(.w(13)).foregroundStyle(.wText2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 88)
-            .background(Palette.textPrimary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.textPrimary.opacity(0.85), lineWidth: 2))
+            .padding(16).frame(maxWidth: .infinity)
+            .background(on ? Palette.sleep.opacity(0.18) : Palette.textPrimary.opacity(0.05), in: shape)
+            .overlay(shape.strokeBorder(on ? Palette.sleep : Palette.textPrimary.opacity(0.12), lineWidth: on ? 1.8 : 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!alarmOn)
+        .disabled(!alarmOn || locked)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var goalSheet: some View {
-        NavigationStack {
-            List {
-                ForEach(SleepGoal.allCases) { g in
-                    Button { goalRaw = g.rawValue; pickGoal = false } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tr(g.title)).font(.w(.body, .semibold)).foregroundStyle(.wText)
-                                Text(tr(g.detail)).font(.w(.footnote)).foregroundStyle(.wText2)
-                            }
-                            Spacer()
-                            if g == goal { Image(systemName: "checkmark").foregroundStyle(Palette.brand) }
-                        }
-                    }
-                }
-            }
-            .navigationTitle(tr("Tomorrow I want to")).navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
-    }
+    private func arm() { Task { await PhoneAlarm.sync(); status = await BandAlarmSync.apply(); SleepPlanner.syncReminder() } }
 
-    private var modeSheet: some View {
-        let nights = BandStore.shared.nights().count
-        return NavigationStack {
-            List {
-                ForEach(AlarmMode.allCases) { m in
-                    let locked = nights < m.nightsNeeded
-                    Button { if !locked { modeRaw = m.rawValue; pickMode = false } } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tr(m.title)).font(.w(.body, .semibold)).foregroundStyle(locked ? Palette.textTertiary : Palette.textPrimary)
-                                Text(locked ? tr("Unlocks after %lld nights with the band.", m.nightsNeeded) : tr(m.detail))
-                                    .font(.w(.footnote)).foregroundStyle(.wText2)
-                            }
-                            Spacer()
-                            if locked { Image(systemName: "lock.fill").foregroundStyle(.wText3) }
-                            else if m == mode { Image(systemName: "checkmark").foregroundStyle(Palette.brand) }
-                        }
-                    }
-                    .disabled(locked)
-                }
-                Section {
-                    Text("Smart modes move the buzz earlier, never later, using what the band records tonight. The band must stay connected overnight; if it can't sync, it wakes you at your wake-by time.")
-                        .font(.w(.footnote)).foregroundStyle(.wText2)
-                }
-            }
-            .navigationTitle(tr("Alarm set to")).navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func arm() { Task { status = await BandAlarmSync.apply(); SleepPlanner.syncReminder() } }
+    /// The alarm and the reminder follow a new goal, need or wake time, without a word on the page.
+    private func follow() { Task { await PhoneAlarm.sync(); _ = await BandAlarmSync.apply(); SleepPlanner.syncReminder() } }
 
     private func testBuzz() async -> String {
-        let strength = AlarmStrength(rawValue: UserDefaults.standard.string(forKey: SettingsKey.alarmStrength) ?? "") ?? .strong
         do {
-            try await BandHub.shared.send(.runHaptics(strength.pattern))
+            try await BandHub.shared.send(.runHaptics(AlarmStrength.current.pattern))
             try? await Task.sleep(for: .seconds(4))
             try? await BandHub.shared.send(.stopHaptics)
             return "Sent to the band."
@@ -301,49 +374,131 @@ struct SleepPlannerView: View {
     }
 }
 
-/// Diagonal hatching between two end ticks (time-in-bed bar).
-private struct HatchBar: View {
+/// A whole day round the clock, midnight at the top, with the night filled in and its length in the middle.
+private struct SleepDial: View {
+    let bed: Date
+    let wake: Date
+    let late: Bool
+
     var body: some View {
-        Canvas { ctx, size in
-            var p = Path()
-            var x: CGFloat = -size.height
-            while x < size.width {
-                p.move(to: CGPoint(x: x, y: size.height)); p.addLine(to: CGPoint(x: x + size.height, y: 0))
-                x += 7
+        let cal = Fmt.calendar
+        let minute = Double(cal.component(.hour, from: bed) * 60 + cal.component(.minute, from: bed))
+        let from = minute / 4 - 90, hours = wake.timeIntervalSince(bed) / 3600, share = min(1, hours / 24)
+        let dawn = late ? Palette.recoveryLow : Palette.caution
+        let midnight = cal.startOfDay(for: bed)
+        ZStack {
+            Circle().stroke(Palette.track, lineWidth: 30).padding(15)
+            Canvas { ctx, size in
+                let c = CGPoint(x: size.width / 2, y: size.height / 2), inner = size.width / 2 - 38
+                for h in 0..<48 {
+                    let a = (Double(h) * 7.5 - 90) * .pi / 180, long: Double = h % 2 == 0 ? 6 : 3
+                    var p = Path()
+                    p.move(to: CGPoint(x: c.x + inner * cos(a), y: c.y + inner * sin(a)))
+                    p.addLine(to: CGPoint(x: c.x + (inner - long) * cos(a), y: c.y + (inner - long) * sin(a)))
+                    ctx.stroke(p, with: .color(Palette.textTertiary.opacity(h % 12 == 0 ? 0.9 : 0.35)), lineWidth: 1)
+                }
             }
-            ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
-            ctx.stroke(p, with: .color(Palette.textSecondary.opacity(0.7)), lineWidth: 1.2)
-            ctx.fill(Path(CGRect(x: 0, y: 0, width: 2, height: size.height)), with: .color(Palette.textPrimary))
-            ctx.fill(Path(CGRect(x: size.width - 2, y: 0, width: 2, height: size.height)), with: .color(Palette.textPrimary))
+            // The colour starts at the bedtime end; past the wake end it stays the wake colour for its round tip.
+            Circle().trim(from: 0, to: max(0.002, share))
+                .stroke(AngularGradient(stops: [.init(color: Palette.sleep, location: 0), .init(color: Palette.sleep, location: share * 0.7),
+                                                .init(color: dawn, location: share), .init(color: dawn, location: share / 2 + 0.5),
+                                                .init(color: Palette.sleep, location: share / 2 + 0.501), .init(color: Palette.sleep, location: 1)], center: .center),
+                        style: StrokeStyle(lineWidth: 30, lineCap: .round))
+                .padding(15)
+                .rotationEffect(.degrees(from))
+            mark("moon.zzz.fill", at: from)
+            mark("sun.max.fill", at: from + share * 360)
+            ForEach([0, 6, 12, 18], id: \.self) { h in
+                Text(verbatim: Fmt.format(cal.date(bySettingHour: h, minute: 0, second: 0, of: midnight) ?? midnight, .dateTime.hour()))
+                    .font(.w(11)).foregroundStyle(.wText2).lineLimit(1).fixedSize()
+                    .offset(place(Double(h) * 15 - 90, h % 12 == 0 ? 78 : 72))
+            }
+            VStack(spacing: 2) {
+                Text(Fmt.duration(hours: hours)).font(.wNum(AppLanguage.isArabic ? 23 : 27, .bold)).monospacedDigit().foregroundStyle(.wText)
+                    .environment(\.layoutDirection, AppLanguage.isArabic ? .rightToLeft : .leftToRight)
+                Text(tr("Time in bed")).homeCaps(10, color: Palette.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
         }
+        .frame(width: 272, height: 272)
         .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
+    }
+
+    private func place(_ deg: Double, _ r: Double) -> CGSize { CGSize(width: r * cos(deg * .pi / 180), height: r * sin(deg * .pi / 180)) }
+
+    private func mark(_ symbol: String, at deg: Double) -> some View {
+        Image(systemName: symbol).font(.w(12, .semibold)).foregroundStyle(.white)
+            .frame(width: 24, height: 24).background(.black.opacity(0.35), in: Circle())
+            .offset(place(deg, 121)).accessibilityHidden(true)
     }
 }
 
-/// A dotted vertical line, dropping from a time to the bar.
-private struct DottedDrop: View {
+/// What to do and when, in order, from the last coffee to waking.
+private struct TonightSteps: View {
+    let now: Date
+    let plan: SleepPlan
+    let caffeineOn: Bool
+    @Binding var reminder: Bool
+
+    private struct Step: Identifiable {
+        let id: String, symbol: String, color: Color
+        var note: String? = nil
+        let time: Date?
+        var word: String? = nil
+    }
+
+    private var steps: [Step] {
+        var all: [Step] = []
+        if caffeineOn {
+            let mg = plan.caffeineAtBedtime
+            var word: String?
+            if let cutoff = plan.coffeeCutoff { if cutoff <= now.addingTimeInterval(300) { word = tr("Now at the latest") } } else { word = tr("None today") }
+            all.append(Step(id: "Last coffee", symbol: "cup.and.saucer.fill", color: Palette.nutrition,
+                            note: mg >= 1 ? tr("About %lld mg of caffeine will still be active at bedtime.", Int(mg)) : nil,
+                            time: plan.coffeeCutoff,
+                            word: word))
+        }
+        all += [Step(id: "Last big meal", symbol: "fork.knife", color: Palette.nutrition, time: plan.lastMeal),
+                Step(id: "Wind down", symbol: "book.fill", color: Palette.sleep, note: tr("Dim the lights and put the phone away."), time: plan.windDown),
+                Step(id: "In bed", symbol: "bed.double.fill", color: Palette.sleep, time: plan.bedtime),
+                Step(id: "Wake up", symbol: "alarm.fill", color: Palette.caution, time: plan.wake)]
+        return all.sorted { ($0.time ?? .distantPast) < ($1.time ?? .distantPast) }
+    }
+
     var body: some View {
-        Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: 52)) }
-            .stroke(Palette.textSecondary, style: StrokeStyle(lineWidth: 2, dash: [2, 4]))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Open-topped rounded bracket under the time-in-bed bar, with a gap for its label.
-private struct DashedBracket: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let c: CGFloat = 12
-        p.move(to: CGPoint(x: r.minX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY - c))
-        p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.maxY), control: CGPoint(x: r.minX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.midX - 56, y: r.maxY))
-        p.move(to: CGPoint(x: r.midX + 56, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.maxX - c, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.maxY - c), control: CGPoint(x: r.maxX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-        return p
+        let steps = steps
+        VStack(spacing: 0) {
+            ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
+                let gone = s.word == nil && s.time.map { $0 < now } ?? false
+                HStack(spacing: 14) {
+                    Image(systemName: s.symbol).font(.w(14)).foregroundStyle(s.color).accessibilityHidden(true)
+                        .frame(width: 34, height: 34).background(s.color.opacity(0.18), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr(s.id)).font(.w(16, .medium)).foregroundStyle(.wText)
+                        if let n = s.note { Text(n).font(.w(12)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .padding(.vertical, 8)
+                    Spacer(minLength: 8)
+                    Text((s.word ?? s.time?.wTime ?? "").displayDigits).font(.wNum(16, .semibold)).monospacedDigit().foregroundStyle(.wText).lineLimit(1)
+                }
+                .frame(minHeight: 58)
+                .background(alignment: .leading) {
+                    // The rail between the marks.
+                    VStack(spacing: 34) {
+                        Rectangle().fill(i > 0 ? Palette.separator : .clear)
+                        Rectangle().fill(i < steps.count - 1 ? Palette.separator : .clear)
+                    }
+                    .frame(width: 2).padding(.leading, 16)
+                }
+                .opacity(gone ? 0.45 : 1)
+                .accessibilityElement(children: .combine)
+            }
+            Divider().overlay(.wSeparator)
+            Toggle(isOn: $reminder) { Text("Wind-down reminder").font(.w(15)).foregroundStyle(.wText) }
+                .tint(Palette.sleep).frame(minHeight: 54)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -380,7 +535,7 @@ struct SleepScheduleView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     WakeSchedule.minutes = schedule
-                    Task { _ = await BandAlarmSync.apply(); SleepPlanner.syncReminder() }
+                    Task { await PhoneAlarm.sync(); _ = await BandAlarmSync.apply(); SleepPlanner.syncReminder() }
                     dismiss()
                 }
             }

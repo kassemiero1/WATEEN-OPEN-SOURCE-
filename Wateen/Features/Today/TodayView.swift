@@ -52,6 +52,8 @@ private struct TodayContent: View {
     @State private var showMeal = false
     @State private var showCaffeine = false
     @State private var showJournal = false
+    /// The journal opened by itself after waking (WHOOP asks about yesterday first).
+    @State private var morningJournal = false
     @State private var showAddActivity = false
     @State private var showStrength = false
     @State private var recording = false
@@ -61,6 +63,10 @@ private struct TodayContent: View {
     @State private var confirming: DetectedWorkout?
     @State private var dayOffset = TodayContent.startOffset
     @State private var logged = 0
+    /// Settings > App settings > New design.
+    @AppStorage(NewDesign.key) private var newDesign = true
+    /// The dashboard tiles' last seven days, read away from the main thread.
+    @State private var dashWeeks: [DashMetric: [DashWeek.Point]] = [:]
     @State private var manual = ActivityStore.manual
     /// Today's insight, worked out outside body (it reads and writes UserDefaults).
     @State private var insightStack: [(DailyInsight, String)] = []
@@ -89,6 +95,8 @@ private struct TodayContent: View {
     @ObservedObject private var insights = BandInsights.shared
     @ObservedObject private var band = BandHub.ble
     @ObservedObject private var ach = Achievements.shared
+    @ObservedObject private var launch = LaunchState.shared
+    @AppStorage(IntroSet.td.seenKey) private var introSeen = false
     @ObservedObject private var responses = ResponseCenter.shared
     @ObservedObject private var journal = JournalStore.shared
     /// Whether the big rings have scrolled away; watched only by the small pinned rings, so
@@ -114,7 +122,7 @@ private struct TodayContent: View {
                 // deep that working it out overflowed the iPhone's main-thread stack at launch.
                 AnyView(headerSection)
                 if dayOffset == 0 {
-                    AnyView(myDaySection(logger: logger))
+                    if newDesign { AnyView(newDaySection(logger: logger)) } else { AnyView(myDaySection(logger: logger)) }
                     AnyView(dashboardSection)
                     AnyView(moreSection(dayStart: dayStart, today: today, kcal: kcal, protein: protein, water: water, logger: logger))
                 } else {
@@ -125,6 +133,10 @@ private struct TodayContent: View {
             .padding(.top, pull.simulated)
             .padding(.bottom, 24)
             .background { SystemRefreshSpinnerHider().frame(width: 0, height: 0) }
+            .background(alignment: .top) {
+                // Behind the rings' middle; wider than the page so its edge never shows.
+                if newDesign, let glow { HomeGlow(color: glow).padding(.horizontal, -60).offset(y: -80 + pull.simulated) }
+            }
         }
         .coordinateSpace(.named(Self.scrollSpace))
         .trackHomePull(pull)
@@ -152,6 +164,7 @@ private struct TodayContent: View {
         }
         .whoopPage()
         .pageCoach(.today, bar: false)
+        .featureIntro(.td)
         .sensoryFeedback(.success, trigger: logged)
         .onAppear {
             pickInsight(protein: protein)
@@ -159,9 +172,14 @@ private struct TodayContent: View {
             respHistory = RespStore.all()
             responses.evaluate(entries.filter { $0.kind != .water && $0.date > now.addingTimeInterval(-86400) }.map(\.date))
             if let z = insights.strain?.zoneMinutes { ZoneLog.record(z) }
-            if celebrate == nil, !Self.screenCheck, let m = StreakCelebration.due(streak: ach.streak) { celebrate = m }
+            celebrateStreak()
         }
-        .onChange(of: now) {
+        .onChange(of: introduced) { celebrateStreak() }
+        .onChange(of: entries.count) { pickInsight(protein: protein) }
+        // The minute's tick, never `now`: that reads the clock, so it changed at every draw, and
+        // the live stress it asked for drew the page again. Home, Health and Lab redrew without
+        // end and the whole app lagged.
+        .onChange(of: clock) {
             // Night 3: with the app left open all night, sleep debt and tonight's
             // need stayed on yesterday's numbers. Re-score every 10 minutes.
             if now.timeIntervalSince(insights.updated ?? .distantPast) > 600 { insights.refresh() }
@@ -180,6 +198,12 @@ private struct TodayContent: View {
             healthVitals = await Task.detached(priority: .utility) {
                 [TrendMetric.respiratoryRate, .restingHR, .hrv, .skinTemp].map { Vital.make($0, measured: $0 != .respiratoryRate) }
             }.value
+            pickInsight(protein: protein)
+        }
+        .task(id: DashKey(on: newDesign, raw: dashRaw, updated: insights.updated)) {
+            guard newDesign else { return }
+            let weeks = await DashWeek.load(DashStore.metrics)
+            if weeks != dashWeeks { dashWeeks = weeks }
         }
         .task { firstDay = await Task.detached(priority: .utility) { DayHistory.firstDay() }.value }
         .task {
@@ -197,7 +221,7 @@ private struct TodayContent: View {
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
         .onChange(of: ach.streak) { _, s in
-            if celebrate == nil, !Self.screenCheck, let m = StreakCelebration.due(streak: s) { celebrate = m }
+            celebrateStreak(s)
         }
         .sheet(isPresented: $showMeal) {
             AddFoodSheet { name, kcal, p, c, f, date in
@@ -205,6 +229,8 @@ private struct TodayContent: View {
             }
         }
         .sheet(isPresented: $showJournal) { JournalView() }
+        .fullScreenCover(isPresented: $morningJournal) { JournalView(morning: true) }
+        .modifier(MorningJournalOpener(busy: somethingOpen, open: $morningJournal))
         .sheet(isPresented: $showCaffeine) {
             CustomCaffeineSheet { mg, date in logger.logCaffeine(mg, label: "Caffeine", at: date); logged += 1 }
                 .presentationDetents([.medium])
@@ -220,15 +246,36 @@ private struct TodayContent: View {
             StreakCelebration(milestone: m.id)
                 .onDisappear { StreakCelebration.markShown(m.id) }
         }
+        // Also fires with the current value when Home appears, so a launch from the icon counts.
+        .onReceive(AppRouter.shared.$startActivity) { asked in
+            // A moment for an open Coach sheet to close: iOS shows only one thing at a time.
+            if asked { Task { try? await Task.sleep(nanoseconds: 450_000_000); startIfAsked() } }
+        }
         .fullScreenCover(isPresented: $recording, onDismiss: { manual = ActivityStore.manual }) { LiveWorkoutView() }
         .fullScreenCover(isPresented: $showStrength, onDismiss: { manual = ActivityStore.manual }) { StrengthTrainerView() }
         .modifier(AchievementUnlocks(busy: somethingOpen))
     }
 
+    /// "Start Activity" on the app icon.
+    private func startIfAsked() {
+        guard AppRouter.shared.startActivity else { return }
+        AppRouter.shared.startActivity = false
+        recording = true
+    }
+
+    /// A new streak milestone, once nothing lies over Home.
+    private func celebrateStreak(_ streak: Int? = nil) {
+        guard introduced, celebrate == nil, !morningJournal, !Self.screenCheck, let m = StreakCelebration.due(streak: streak ?? ach.streak) else { return }
+        celebrate = m
+    }
+
+    /// Home's introduction was seen and the opening logo is gone.
+    private var introduced: Bool { introSeen && !launch.covered }
+
     /// A sheet, a workout or a past day is open: a new achievement waits.
     private var somethingOpen: Bool {
-        showMeal || showCaffeine || showJournal || showAddActivity || showStrength || recording || customizing
-            || showStreak || showCalendar || celebrate != nil || confirming != nil || dayOffset != 0
+        morningJournal || showMeal || showCaffeine || showJournal || showAddActivity || showStrength || recording || customizing
+            || showStreak || showCalendar || !(introduced || Self.screenCheck) || celebrate != nil || confirming != nil || dayOffset != 0
     }
 
     // MARK: Page sections
@@ -279,9 +326,9 @@ private struct TodayContent: View {
             }
 
             WSectionTitle(title: "My Day") { plusMenu(logger: logger) }.padding(.top, 33)
-            OutlookButton().padding(.top, 17)
+            OutlookButton(night: NightHome.isNight(now)).padding(.top, 17)
             activitiesCard.padding(.top, 17)
-            tonightCard.padding(.top, 17)
+            tonightCard(corner: 12).padding(.top, 17)
             if !hideJournal { journalCard.padding(.top, 17) }
 
             if !insights.baseline.isReady {
@@ -290,6 +337,157 @@ private struct TodayContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The glow's colour: Recovery's, once there is one to show.
+    private var glow: Color? {
+        guard !hideRecovery else { return nil }
+        return (dayOffset == 0 ? insights.recovery?.score : pastDay?.recoveryValue).map { Palette.recovery(score: $0) }
+    }
+
+    /// The new design's middle: the sentence, My Day, the journal, then the cards and monitors.
+    private func newDaySection(logger: IntakeLogger) -> some View {
+        let recovery = insights.recovery?.score
+        return VStack(alignment: .leading, spacing: 0) {
+            DaySentenceView(sentence: hideRecovery ? nil : .of(recovery: recovery, strain: insights.strain?.strain,
+                                                               target: StrainTarget.range(recovery: recovery), ready: insights.baseline.isReady),
+                            night: NightHome.isNight(now))
+                .padding(.top, 22)
+            if !insights.baseline.isReady && !getStartedHidden { getStarted.padding(.top, 22) }
+            newDayCard(logger: logger).padding(.top, 16)
+            tonightCard(corner: 18).padding(.top, 12)
+            if !hideJournal { newJournalCard.padding(.top, 12) }
+            if !insightStack.isEmpty {
+                InsightStack(cards: insightStack, refreshing: refreshing) { id in
+                    DailyInsights.dismiss(id)
+                    withAnimation(.spring(duration: 0.4)) { insightStack.removeAll { $0.0.id == id } }
+                }
+                .padding(.top, 14)
+                .transition(.opacity)
+            }
+            HStack(spacing: 12) {
+                healthTile
+                stressTile
+            }
+            .padding(.top, insightStack.isEmpty ? 12 : 22)
+            if !insights.baseline.isReady {
+                WSectionTitle(title: "Looking Ahead") { EmptyView() }.padding(.top, 27)
+                calibrationCard.padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// My Day as a line from last night through today's activities.
+    private func newDayCard(logger: IntakeLogger) -> some View {
+        let dayStart = insights.day?.start ?? Fmt.calendar.startOfDay(for: now)
+        let rows = dayRows(manual.filter { $0.start >= dayStart })
+        let night = insights.night
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("My Day").homeCaps(12).accessibilityAddTraits(.isHeader)
+                Spacer()
+                plusMenu(logger: logger)
+            }
+            .padding(.bottom, 6)
+            if let n = night {
+                NavigationLink(value: HealthRoute.sleep) {
+                    DayLine(title: tr("Sleep"), detail: tr("%@ to %@", n.inBed.wTime, n.outOfBed.wTime), value: Fmt.clock(minutes: n.asleepMinutes), tint: Palette.sleep)
+                }
+                .buttonStyle(.plain)
+                .dayLineRow(first: true, last: rows.isEmpty)
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                dayLine(row).dayLineRow(first: i == 0 && night == nil, last: i == rows.count - 1)
+            }
+            if night == nil && rows.isEmpty {
+                Text(tr("Nothing yet.")).font(.w(15)).foregroundStyle(.wText2).frame(minHeight: 40)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    @ViewBuilder private func dayLine(_ row: DayRow) -> some View {
+        switch row {
+        case .nap(let nap):
+            NavigationLink(value: HealthRoute.sleep) {
+                DayLine(title: tr("Nap"), detail: tr("%@ to %@", nap.start.wTime, nap.end.wTime), value: Fmt.clock(minutes: nap.minutes), tint: Palette.sleep)
+            }
+            .buttonStyle(.plain)
+        case .detected(let w):
+            NavigationLink { ActivityDetailView(detected: w, zones: insights.zones) } label: {
+                DayLine(title: WorkoutTypeGuess.title(for: w),
+                        detail: w.start.wTime + " · " + Fmt.duration(minutes: w.minutes) + (WorkoutTypeGuess.isConfirmed(w) ? "" : " · " + tr("Auto-detected")),
+                        value: Fmt.decimal(w.strain), tint: Palette.activity)
+            }
+            .buttonStyle(.plain)
+        case .manual(let m):
+            NavigationLink { WorkoutDetailView(manual: m) } label: {
+                DayLine(title: m.name, detail: m.start.wTime + " · " + Fmt.duration(minutes: m.minutes), value: m.strain.map { Fmt.decimal($0) } ?? "—", tint: Palette.activity)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// Asks about yesterday until it is answered; then it leads to what the habits do to you.
+    private var newJournalCard: some View {
+        let cal = Fmt.calendar
+        let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)) ?? now
+        let done = !journal.day(yesterday).answers.isEmpty
+        return HStack(spacing: 12) {
+            Button { if done { showJournal = true } else { morningJournal = true } } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(tr(done ? "Yesterday is logged" : "How was yesterday?")).font(.w(17, .semibold)).foregroundStyle(.wText)
+                        Text(tr(done ? "Tap to open your journal" : "A few quick questions")).font(.w(13)).foregroundStyle(.wText2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if !done { CapsuleButtonLabel(title: "Start") }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if done {
+                NavigationLink {
+                    ScrollView { PatternsSection(entries: entries).padding(16) }
+                        .whoopPage()
+                        .navigationTitle(tr("Behavior insights"))
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: { CapsuleButtonLabel(title: "Insights", filled: false) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("Behavior insights"))
+            }
+        }
+        .newCard()
+    }
+
+    /// The dashboard's tiles in pairs, its charts across the page.
+    private func tiles(_ metrics: [DashMetric]) -> some View {
+        VStack(spacing: 12) {
+            ForEach(DashMetric.rows(metrics), id: \.self) { row in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(row) { m in tile(m) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func tile(_ m: DashMetric) -> some View {
+        switch m {
+        case .stressChart: NavigationLink(value: HealthRoute.stress) { StressHomeCard() }.buttonStyle(.plain)
+        case .strainRecoveryChart: NavigationLink(value: HealthRoute.strain) { WeekBarsCard() }.buttonStyle(.plain)
+        default:
+            let face = DashTile(metric: m, value: DashValues.value(m, entries: entries), week: dashWeeks[m] ?? [])
+            if let t = m.trend {
+                NavigationLink { TrendsView(metric: t) } label: { face }.buttonStyle(.plain)
+            } else if let k = m.zoneKind {
+                NavigationLink { ZoneTrendView(kind: k) } label: { face }.buttonStyle(.plain)
+            } else { face }
+        }
     }
 
     private var dashboardSection: some View {
@@ -314,20 +512,25 @@ private struct TodayContent: View {
                 }
                 .padding(.top, 6)
             }
-            VStack(spacing: 14) {
-                ForEach(DashStore.metrics.filter { !HiddenMetrics.hides($0, recoverySleep: hideRecovery, weight: hideWeight) }) { m in
-                    switch m {
-                    case .stressChart: NavigationLink(value: HealthRoute.stress) { StressHomeCard() }.buttonStyle(.plain)
-                    case .strainRecoveryChart: NavigationLink(value: HealthRoute.strain) { StrainRecoveryHomeCard() }.buttonStyle(.plain)
-                    default:
-                        if let t = m.trend {
-                            NavigationLink { TrendsView(metric: t) } label: { DashRow(metric: m, value: DashValues.value(m, entries: entries)) }.buttonStyle(.plain)
-                        } else if let k = m.zoneKind {
-                            NavigationLink { ZoneTrendView(kind: k) } label: { DashRow(metric: m, value: DashValues.value(m, entries: entries)) }.buttonStyle(.plain)
-                        } else {
-                            DashRow(metric: m, value: DashValues.value(m, entries: entries))
+            let shown = DashStore.metrics.filter { !HiddenMetrics.hides($0, recoverySleep: hideRecovery, weight: hideWeight) }
+            Group {
+                if newDesign { tiles(shown) } else {
+                VStack(spacing: 14) {
+                    ForEach(shown) { m in
+                        switch m {
+                        case .stressChart: NavigationLink(value: HealthRoute.stress) { StressHomeCard() }.buttonStyle(.plain)
+                        case .strainRecoveryChart: NavigationLink(value: HealthRoute.strain) { StrainRecoveryHomeCard() }.buttonStyle(.plain)
+                        default:
+                            if let t = m.trend {
+                                NavigationLink { TrendsView(metric: t) } label: { DashRow(metric: m, value: DashValues.value(m, entries: entries)) }.buttonStyle(.plain)
+                            } else if let k = m.zoneKind {
+                                NavigationLink { ZoneTrendView(kind: k) } label: { DashRow(metric: m, value: DashValues.value(m, entries: entries)) }.buttonStyle(.plain)
+                            } else {
+                                DashRow(metric: m, value: DashValues.value(m, entries: entries))
+                            }
                         }
                     }
+                }
                 }
             }
             .padding(.top, 8)
@@ -379,6 +582,7 @@ private struct TodayContent: View {
     }
 
     private struct Milestone: Identifiable { let id: Int }
+    private struct DashKey: Equatable { let on: Bool; let raw: String; let updated: Date? }
     /// CI screen check: `-wateen.ui.daysBack 1` opens the day before (a "-1" value would read as a flag).
     private static var startOffset: Int {
         #if DEBUG
@@ -481,7 +685,8 @@ private struct TodayContent: View {
             Spacer(minLength: 4)
             batteryView
         }
-        pager
+        // WHOOP: just opened, its logo turns here until today is worked out; the last numbers show meanwhile.
+        if insights.settled || dayOffset != 0 || Self.screenCheck { pager } else { TurningMark(size: 24).transition(.opacity) }
         }
         .frame(height: 32)
     }
@@ -543,10 +748,8 @@ private struct TodayContent: View {
     }
 
     private var wordmark: some View {
-        HStack(spacing: 8) {
-            WateenMarkView(size: 14)
-            Text("وتين").font(.custom("ElMessiri-Bold", size: 14)).foregroundStyle(.wText)
-        }
+        // The name alone, without the round mark.
+        WateenNameView(size: 14).foregroundStyle(.wText)
         .environment(\.layoutDirection, .leftToRight)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -595,7 +798,7 @@ private struct TodayContent: View {
                 }
                 let coffeeNote: String? = !showCaffeine_ ? nil
                     : (plan.coffeeCutoff.map { tr("Last coffee by %@.", $0.wTime) } ?? tr("No more coffee today if you want to sleep well."))
-                evidence(.estimate, tr("Bed by %@ for your sleep need.", plan.bedtime.wTime), note: coffeeNote)
+                evidence(.estimate, plan.bedIsNow(now) ? tr("Go to bed now for your sleep need.") : tr("Bed by %@ for your sleep need.", plan.bedtime.wTime), note: coffeeNote)
                 if (!showCaffeine_ || caffeine < 1) && water == 0 && kcal == 0 {
                     evidence(.measured, tr("Nothing logged yet today."), note: nil)
                 }
@@ -695,35 +898,40 @@ private struct TodayContent: View {
         let strain = pin?.strain ?? (dayOffset == 0 ? insights.strain?.strain : past?.strainValue)
         let target = dayOffset == 0 ? StrainTarget.range(recovery: recovery)
             : (StrainTarget.isOn ? recovery.map { StrainPlanner.target(recovery: $0) } : nil)
-        return HStack(alignment: .top, spacing: 0) {
+        let small: CGFloat = newDesign ? 92 : 82, big: CGFloat = newDesign ? 128 : 82, line: CGFloat = newDesign ? 8 : 6
+        let unit: String? = newDesign ? nil : "%"
+        return HStack(alignment: newDesign ? .bottom : .top, spacing: 0) {
             ringLink(.sleep, title: "Sleep") {
-                if hideRecovery { hiddenDial } else {
-                WDial(progress: sleepPct.map { Double($0) / 100 }, color: Palette.sleep, size: 82, lineWidth: 6) {
-                    DialNumber(value: sleepPct.map(String.init), unit: "%", size: 27)
+                if hideRecovery { hiddenDial(small, line) } else {
+                WDial(progress: sleepPct.map { Double($0) / 100 }, color: Palette.sleep, size: small, lineWidth: line) {
+                    DialNumber(value: sleepPct.map(String.init), unit: unit, size: 27)
                 }
                 }
             }
+            if newDesign { Spacer(minLength: 0) }
             ringLink(.recovery, title: "Recovery") {
-                if hideRecovery { hiddenDial } else {
+                if hideRecovery { hiddenDial(big, newDesign ? 11 : 6) } else {
                 WDial(progress: recovery.map { Double($0) / 100 }, color: recovery.map { Palette.recovery(score: $0) } ?? Palette.recoveryHigh,
-                      size: 82, lineWidth: 6) {
-                    DialNumber(value: recovery.map(String.init), unit: "%", size: 27)
+                      size: big, lineWidth: newDesign ? 11 : 6) {
+                    DialNumber(value: recovery.map(String.init), unit: unit, size: newDesign ? 38 : 27)
                 }
                 }
             }
+            if newDesign { Spacer(minLength: 0) }
             ringLink(.strain, title: "Strain") {
-                WDial(progress: strain.map { $0 / 21 }, color: Palette.activity, size: 82, lineWidth: 6,
+                WDial(progress: strain.map { $0 / 21 }, color: Palette.activity, size: small, lineWidth: line,
                       band: hideRecovery ? nil : target.map { ($0.lowerBound / 21)...($0.upperBound / 21) },
                       tick: hideRecovery ? nil : target.map { ($0.lowerBound + $0.upperBound) / 2 / 21 }) {
                     DialNumber(value: strain.map { Fmt.decimal($0) }, size: 27)
                 }
             }
         }
+        .padding(.horizontal, newDesign ? 6 : 0)
     }
 
     /// A ring with its number hidden (Settings > Hide metrics).
-    private var hiddenDial: some View {
-        WDial(progress: nil, color: Palette.textTertiary, size: 82, lineWidth: 6) {
+    private func hiddenDial(_ size: CGFloat, _ line: CGFloat) -> some View {
+        WDial(progress: nil, color: Palette.textTertiary, size: size, lineWidth: line) {
             Image(systemName: "eye.slash").font(.w(20, .medium)).foregroundStyle(.wText3)
                 .accessibilityLabel(tr("Hidden"))
         }
@@ -734,10 +942,11 @@ private struct TodayContent: View {
             dial()
             HStack(spacing: 4) {
                 Text(tr(title)).homeCaps(11.4)
-                Image(systemName: "chevron.forward").font(.w(10, .heavy)).foregroundStyle(.wText2)
+                if !newDesign { Image(systemName: "chevron.forward").font(.w(10, .heavy)).foregroundStyle(.wText2) }
             }
         }
-        .frame(maxWidth: .infinity)
+        // The new design's big middle ring is wider than a third of the page.
+        .frame(maxWidth: newDesign ? nil : .infinity)
         return Group {
             if dayOffset < 0 {
                 // An earlier day opens that day's page (WHOOP: "SAT, DEC 12" sleep).
@@ -899,7 +1108,7 @@ private struct TodayContent: View {
         }
         .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 18)
         .frame(maxWidth: .infinity, minHeight: 92, maxHeight: 92, alignment: .leading)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: newDesign ? 18 : 12, style: .continuous))
     }
 
     private var stressTile: some View {
@@ -1248,8 +1457,13 @@ private struct TodayContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var tonightCard: some View {
+    private func tonightCard(corner: CGFloat) -> some View {
         let plan = SleepPlanner.plan(entries: entries, now: now)
+        #if DEBUG
+        let bedNow = plan.bedIsNow(now) || UITestHook.arg("night") == "1"
+        #else
+        let bedNow = plan.bedIsNow(now)
+        #endif
         let d = UserDefaults.standard
         let alarmOn = d.bool(forKey: SettingsKey.alarmOn) || d.bool(forKey: SettingsKey.phoneAlarmOn)
         let green = Color(light: 0x1E9E5A, dark: 0x6EEDA5)
@@ -1268,8 +1482,8 @@ private struct TodayContent: View {
                 VStack(spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: "sunset").font(.w(17)).foregroundStyle(.wText2)
-                        Text(Fmt.shortTime(plan.bedtime)).font(.wNum(21, .bold)).monospacedDigit().foregroundStyle(.wText)
-                            .accessibilityLabel(plan.bedtime.wTime)
+                        Text(bedNow ? tr("Now") : Fmt.shortTime(plan.bedtime)).font(bedNow ? .w(21, .bold) : .wNum(21, .bold)).monospacedDigit().foregroundStyle(.wText)
+                            .accessibilityLabel(bedNow ? tr("Now") : plan.bedtime.wTime)
                     }
                     Text("Recommended bedtime").homeCaps(10.8, color: Palette.textSecondary)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -1307,7 +1521,7 @@ private struct TodayContent: View {
         }
         .padding(.horizontal, 16).padding(.top, 17).padding(.bottom, 16)
         .frame(maxWidth: .infinity)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
 
     /// WHOOP's My Journal card: this week Sun-Sat, a tick on logged days,
@@ -1399,9 +1613,9 @@ private struct TodayContent: View {
 
     private func pickInsight(protein: Double) {
         let next = DailyInsights.stack(DailyInsights.context(water: waterByDay(), waterGoal: waterGoal,
-                                                             proteinToday: protein, proteinGoal: proteinGoal), now: now)
-        // Set only on a real change. `now` reads the clock, so onChange(of: now) runs after
-        // every render; a fresh array each time re-rendered Today forever.
+                                                             proteinToday: protein, proteinGoal: proteinGoal,
+                                                             vitals: vitalsInRange), now: now)
+        // Set only on a real change, so the page isn't drawn again for the same cards.
         let key = { (cards: [(DailyInsight, String)]) in cards.map { $0.0.id + "|" + $0.1 } }
         if key(next) != key(insightStack) { insightStack = next }
     }
@@ -1547,6 +1761,37 @@ extension View {
             // Arabic has no capitals; leave brand names inside it (Apple Health) as written.
             .textCase(AppLanguage.isArabic ? nil : .uppercase)
             .foregroundStyle(color)
+    }
+}
+
+/// Opens the journal once a morning, asking about yesterday, when Home is on screen and nothing lies over it.
+/// Before streaks and achievements: those wait until it is closed.
+struct MorningJournalOpener: ViewModifier {
+    let busy: Bool
+    @Binding var open: Bool
+    @ObservedObject private var insights = BandInsights.shared
+    @ObservedObject private var dock = DockState.shared
+    @AppStorage(SettingsKey.onboarded) private var onboarded = false
+    @Environment(\.tabVisible) private var tabVisible
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var free: Bool {
+        insights.settled && !busy && tabVisible && onboarded && scenePhase == .active && !dock.deep.contains(.today)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { look() }
+            .onChange(of: free) { look() }
+            .onChange(of: insights.updated) { look() }
+    }
+
+    private func look() {
+        guard free, !open, UserDefaults.standard.string(forKey: "wateen.ui.screen") == nil else { return }
+        let store = JournalStore.shared
+        guard store.due(woke: insights.night?.outOfBed) else { return }
+        store.asked()
+        open = true
     }
 }
 

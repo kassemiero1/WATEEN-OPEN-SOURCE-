@@ -115,7 +115,7 @@ struct CapsLabel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.w(12, .bold))
-            .tracking(1.1)
+            .tracking(AppLanguage.isArabic ? 0 : 1.1)   // spacing pulls joined Arabic letters apart
             // Arabic has no capitals; leave brand names inside it (Apple Health) as written.
             .textCase(AppLanguage.isArabic ? nil : .uppercase)
             .foregroundStyle(color)

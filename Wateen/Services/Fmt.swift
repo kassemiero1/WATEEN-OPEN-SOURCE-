@@ -253,7 +253,7 @@ extension Fmt {
 
 extension Fmt {
     /// Serving sizes from the built-in dish list or Open Food Facts:
-    /// "1 plate (400 g)" → "صحن (400 غ)". Known ones come from the catalog;
+    /// "1 plate (400 g)" → "طبق (400 غ)". Known ones come from the catalog;
     /// unknown ones get their units swapped.
     static func serving(_ s: String) -> String {
         let t = tr(s)

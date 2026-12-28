@@ -26,6 +26,8 @@ struct WSettingsPage<Content: View>: View {
 
 /// Fill of WHOOP's settings boxes.
 let wSettingsFill = Color(light: 0xF0F1F3, dark: 0x2E3237)
+/// A search field or box set into the page: darker than the page, but only lightly in light mode.
+let wWellFill = Color(uiColor: UIColor { UIColor.black.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.25 : 0.05) })
 
 /// Caps group heading with its rows under it.
 struct WSettingsGroup<Content: View>: View {

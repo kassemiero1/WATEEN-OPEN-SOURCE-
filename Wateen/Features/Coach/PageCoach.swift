@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import WateenCore
 
-/// The main pages that carry a Coach bar and a first-visit tip.
+/// The main pages that carry a Coach bar.
 enum CoachPage: String, CaseIterable, Identifiable {
     case today, recovery, sleep, strain, stress, vitals, trends, health, nutrition
     var id: Self { self }
@@ -21,21 +21,6 @@ enum CoachPage: String, CaseIterable, Identifiable {
         case .trends: "Trends"
         case .health: "Health"
         case .nutrition: "Nutrition"
-        }
-    }
-
-    /// First-visit tip, in Wateen's own words.
-    var tip: String {
-        switch self {
-        case .today: "Your day at a glance: how ready you are, how you slept and how hard you've pushed. Tap any card to see more."
-        case .recovery: "How ready your body is today, from your HRV, resting heart rate and sleep, compared only with your own usual."
-        case .sleep: "How long and how well you slept, and how much sleep you need tonight. Wear the band to bed to fill this page."
-        case .strain: "How much load your heart has carried today, on a 0 to 21 scale. Your target comes from this morning's recovery."
-        case .stress: "How hard your body is working while you're still, from heart rate and HRV. 0 is calm, 3 is high."
-        case .vitals: "Your overnight vitals next to your own normal range, so a change stands out early."
-        case .trends: "How your numbers move over weeks and months. Look for direction, not single days."
-        case .health: "Everything the band measures, in one place. Each row opens its own page."
-        case .nutrition: "Meals, water and caffeine you log, against the goals you set."
         }
     }
 
@@ -83,15 +68,6 @@ enum CoachPage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Whether the page has an (i) button at all.
-    var hasInfo: Bool { self != .today }
-
-    var tipKey: String { "coachmark.seen." + rawValue }
-
-    static func resetTips() {
-        for p in allCases { UserDefaults.standard.removeObject(forKey: p.tipKey) }
-    }
-
     /// One line built on the phone, no AI needed.
     @MainActor var teaser: String {
         let i = BandInsights.shared
@@ -132,9 +108,9 @@ enum CoachPage: String, CaseIterable, Identifiable {
 }
 
 extension View {
-    /// Adds the Coach bar at the bottom and the first-visit tip.
-    /// `bar: false` keeps the first-visit tip, sheet and toolbar but leaves out the floating Coach bar
-    /// (Today has its own Coach bar in the page).
+    /// Adds the Coach bar at the bottom.
+    /// `bar: false` keeps the sheet and toolbar but leaves out the floating Coach bar
+    /// (the main tabs: the dock beside them already has the round Coach button).
     /// `past`: an earlier day on show (the bar and Coach talk about that day). `text`: the page's own line.
     func pageCoach(_ page: CoachPage, bar: Bool = true, past: PastDay? = nil, text: String? = nil) -> some View {
         modifier(PageCoachModifier(page: page, bar: bar, past: past, text: text))
@@ -147,7 +123,6 @@ private struct PageCoachModifier: ViewModifier {
     var past: PastDay? = nil
     var text: String? = nil
     @State private var open = false
-    @State private var showTip = false
     @ObservedObject private var insights = BandInsights.shared
     @Environment(\.dockTab) private var dockTab
 
@@ -165,29 +140,11 @@ private struct PageCoachModifier: ViewModifier {
                         .onDisappear { DockState.shared.bar(dockTab, -1) }
                 }
             }
-            .overlay {
-                if showTip {
-                    CoachMark(page: page) {
-                        UserDefaults.standard.set(true, forKey: page.tipKey)
-                        withAnimation(.easeOut(duration: 0.2)) { showTip = false }
-                    }
-                    .transition(.opacity)
-                }
-            }
             .sheet(isPresented: $open) { CoachSheet(page: page, past: past) }
             .toolbar {
                 if let id = page.toolbarInfo {
                     ToolbarItem(placement: .topBarTrailing) { InfoButton(id: id) }
                 }
-            }
-            .task {
-                guard !UserDefaults.standard.bool(forKey: page.tipKey) else { return }
-                #if DEBUG
-                // UI tests and screenshots: no tips unless asked for (-wateen.ui.tips 1).
-                if UITestHook.screen != nil && UITestHook.arg("tips") != "1" { return }
-                #endif
-                try? await Task.sleep(nanoseconds: 450_000_000)
-                withAnimation(.easeOut(duration: 0.25)) { showTip = true }
             }
     }
 }
@@ -287,47 +244,6 @@ struct CoachBar: View {
     }
 }
 
-/// Reports whether the page's scroll view has moved down from the top (iOS 18 and later;
-/// on iOS 17 the bar simply stays full).
-/// Dimmed first-visit card explaining the page.
-struct CoachMark: View {
-    let page: CoachPage
-    let done: () -> Void
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.opacity(0.55).ignoresSafeArea()
-                .onTapGesture(perform: done)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.s) {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: "info.circle.fill").foregroundStyle(Palette.ai)
-                    Text(tr(page.title)).font(.w(.headline)).foregroundStyle(.wText)
-                }
-                Text(tr(page.tip))
-                    .font(.w(.subheadline)).foregroundStyle(.wText2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if page.hasInfo {
-                    Text("Tap the (i) button on this page any time to read more, with sources.")
-                        .font(.w(.caption)).foregroundStyle(.wText3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Button(action: done) {
-                    Text("Got it").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wPrimary)
-                .padding(.top, Spacing.xxs)
-            }
-            .padding(Spacing.l)
-            .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            .padding(.horizontal, Spacing.gutter)
-            .padding(.top, 120)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-        }
-    }
-}
-
 /// What the Coach panel opens with.
 enum CoachOpening: Equatable {
     /// A short opening about the page it was opened from.
@@ -348,6 +264,7 @@ struct CoachSheet: View {
     var past: PastDay? = nil
     var opening: CoachOpening = .page
     @AppStorage(SettingsKey.aiConnected) private var connected = false
+    @AppStorage(NewDesign.key) private var newDesign = true
     @Query(sort: \IntakeEntry.date) private var entries: [IntakeEntry]
     @State private var messages: [AIMessage] = []
     @State private var replies: [String] = []
@@ -379,7 +296,8 @@ struct CoachSheet: View {
                         if connected {
                             if messages.isEmpty && opening == .page && !thinking { greeting }
                             ForEach(messages) { m in
-                                CoachBubble(message: m, live: m.id == liveID, done: m.id != liveID || liveDone).id(m.id)
+                                CoachBubble(message: m, numbers: newDesign && past == nil && !(opening != .page && m.id == messages.first?.id),
+                                            live: m.id == liveID, done: m.id != liveID || liveDone).id(m.id)
                             }
                             if thinking && liveID == nil {
                                 ThinkingStatus(lines: opening == .page ? ThinkingStatus.standard : Self.outlookLines).id("thinking")
@@ -401,9 +319,11 @@ struct CoachSheet: View {
                                 if !replies.isEmpty {
                                     FlowRow(items: replies) { text in
                                         Button { send(text) } label: {
+                                            if newDesign { OutlinedChip(text: text) } else {
                                             Text(verbatim: text.displayDigits).font(.w(.footnote, .semibold)).foregroundStyle(.wText)
                                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                                 .background(CategoryGradient.ai[1].opacity(0.16), in: Capsule())
+                                            }
                                         }
                                         .buttonStyle(.plain)
                                     }
@@ -440,12 +360,14 @@ struct CoachSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if connected { inputBar.padding(.horizontal, Spacing.gutter).padding(.bottom, Spacing.xs) }
             }
-            .background { CoachPanelBackground() }
+            .background { if newDesign { CoachGround() } else { CoachPanelBackground() } }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    WateenMarkView(size: 26, gradient: true)
-                        .foregroundStyle(Palette.textPrimary)
-                        .accessibilityLabel(tr("Coach"))
+                if !newDesign {
+                    ToolbarItem(placement: .topBarLeading) {
+                        WateenMarkView(size: 26, gradient: true)
+                            .foregroundStyle(Palette.textPrimary)
+                            .accessibilityLabel(tr("Coach"))
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showMemory = true } label: {
@@ -455,6 +377,11 @@ struct CoachSheet: View {
                         }
                         .foregroundStyle(.wText)
                     }
+                }
+            }
+            .bareToolbarItem(.topBarLeading) {
+                if newDesign {
+                    CoachLine(moving: thinking).frame(width: 220).accessibilityElement(children: .ignore).accessibilityLabel(tr("Coach"))
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -497,6 +424,14 @@ struct CoachSheet: View {
                 .font(.w(26, .semibold)).foregroundStyle(.wText)
             Text(verbatim: page.teaser.displayDigits).font(.w(15)).foregroundStyle(.wText2)
                 .fixedSize(horizontal: false, vertical: true)
+            if newDesign {
+                VStack(spacing: 0) {
+                    ForEach(page.suggestions, id: \.self) { q in
+                        AskRow(title: q, first: q == page.suggestions.first, tap: { send(tr(q)) }) { EmptyView() }
+                    }
+                }
+                .askCard()
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(page.suggestions, id: \.self) { q in
                     Button { send(tr(q)) } label: {
@@ -506,6 +441,7 @@ struct CoachSheet: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
         }
         .padding(.top, 4)

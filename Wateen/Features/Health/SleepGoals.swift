@@ -29,8 +29,7 @@ enum SleepGoal: String, CaseIterable, Identifiable {
     }
     /// Hours to aim for tonight. "Improve" adds 30 minutes to last week's
     /// average, never past the full need.
-    static func targetHours(need: Double) -> Double {
-        let goal = current
+    static func targetHours(need: Double, goal: SleepGoal = current) -> Double {
         guard goal == .improve else { return need * goal.share }
         let week = BandStore.shared.nights().filter { !$0.lowQuality }.suffix(7).map { $0.asleepMinutes / 60 }
         guard !week.isEmpty else { return need }
@@ -132,7 +131,7 @@ struct SleepScoreCard: View {
     var body: some View {
         let need = SleepNumbers.need(insights)
         let nights = insights.recentNights
-        let score = insights.night.map { SleepScore(night: $0, previous: Array(nights.dropLast()), needHours: need) }
+        let score = insights.night.map { SleepScore(night: $0, previous: Array(nights.dropLast()), needHours: need, naps: insights.nightNaps) }
         let naps = insights.nap.map { [$0] } ?? []
         let debt = SleepDebt.hours(nights: nights, needHours: baseNeed, naps: naps, count: 3)
         Card {

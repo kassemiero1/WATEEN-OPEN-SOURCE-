@@ -151,11 +151,14 @@ public struct BandRecord: Hashable, Sendable, Codable {
     public var motion: MotionState?
     /// Gravity-removed acceleration (g), a movement proxy.
     public var accel: Double?
+    /// The band's byte 82, kept only when it isn't 0: possibly its own blood oxygen percentage (a short burst
+    /// every 20 minutes asleep). Unproven, so it is stored to be compared with WHOOP and shown nowhere.
+    public var oxygen: Int?
 
     public init(time: Date, bpm: Int?, rr: [Double] = [], steps: Int? = nil, activity: Int? = nil,
-                skinTemp: Double? = nil, motion: MotionState? = nil, accel: Double? = nil) {
+                skinTemp: Double? = nil, motion: MotionState? = nil, accel: Double? = nil, oxygen: Int? = nil) {
         self.time = time; self.bpm = bpm; self.rr = rr; self.steps = steps; self.activity = activity
-        self.skinTemp = skinTemp; self.motion = motion; self.accel = accel
+        self.skinTemp = skinTemp; self.motion = motion; self.accel = accel; self.oxygen = oxygen
     }
 }
 
@@ -181,7 +184,8 @@ public enum HistoryDecoder {
                           steps: Int(r.u16(at: 57)), activity: Int(r[63]),
                           skinTemp: (5...45).contains(temp) ? temp : nil,
                           motion: MotionState(rawValue: Int((r[81] >> 4) & 0x03)),
-                          accel: accel.isFinite && abs(accel) < 16 ? abs(accel) : nil)
+                          accel: accel.isFinite && abs(accel) < 16 ? abs(accel) : nil,
+                          oxygen: r[82] == 0 ? nil : Int(r[82]))
     }
 }
 

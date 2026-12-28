@@ -2,9 +2,28 @@
 
 **No data is being collected.** Nothing should be sent to the maintainers until this plan has been reviewed and approved, and a safe way to take part exists.
 
+## Where it stands
+
+Average distance from WHOOP's own number, on **one person** over about three weeks up to late December 2026. Much of this was also used for tuning, so **expect worse on anyone else**. It's a starting point to beat, not a claim.
+
+| Measure | Average miss |
+|---|---|
+| Resting heart rate | 0.5 bpm |
+| HRV | 1.4 ms |
+| Day strain (0-21) | 0.24 |
+| Calories | 1.6 % |
+| Sleep score | 2.2 points |
+| Sleep consistency | 2.7 points |
+| Recovery | 3.9 points; 4 to 5 is more realistic on new nights |
+| Sleep need | 21 minutes, mostly from naps |
+| Sleep stages | 10 to 25 minutes each |
+| Steps | about 25 % low |
+
+Not tested: hard training (zones 4-5), other bodies and ages, irregular sleep over months, and almost everything on Android phones.
+
 ## Why
 
-Wateen has been compared with WHOOP on one person for about 16 nights. That can't show how it works for other ages, bodies, heart rates, sleep habits or training.
+That can't show how it works for other ages, bodies, heart rates, sleep habits or training.
 
 ## What would help
 

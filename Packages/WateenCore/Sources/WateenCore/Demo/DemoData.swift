@@ -136,7 +136,7 @@ public enum DemoData {
                 case .rem: target = rest + 8 + 3 * rng.normal(); hrv = rmssd * 0.8; accel = 0.006; temp = nightTemp - 0.1; motion = .sleep
                 case .inBedAwake: target = rest + 12; hrv = rmssd * 0.7; accel = 0.03 + 0.04 * rng.unit(); temp = nightTemp - 0.3; motion = .still
                 case .awake: target = rest + 18 + (hour >= 13 && hour < 15 ? 4 : 0); hrv = rmssd * 0.5; accel = 0.04 + 0.05 * rng.unit(); temp = 32.8; motion = .wake
-                case .walk: target = rest + 42; hrv = rmssd * 0.3; accel = 0.25; temp = 32.4; motion = .wake; activity = 1
+                case .walk: target = rest + 48; hrv = rmssd * 0.3; accel = 0.25; temp = 32.4; motion = .wake; activity = 1
                 case .workout:
                     let w = workout!
                     let x = t.timeIntervalSince(w.start) / w.end.timeIntervalSince(w.start)

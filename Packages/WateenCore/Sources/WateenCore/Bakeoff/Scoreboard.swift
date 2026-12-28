@@ -299,7 +299,7 @@ public enum Bakeoff {
                 add(.skinTemp, day, r(.skinTemp), each(TempMethods.all))
 
                 if let hrv = b.rmssd, let rhr = b.restingHR {
-                    let perf = SleepScore(night: b, previous: Array(pastNights.suffix(4)), needHours: need).score.map(Double.init)
+                    let perf = SleepScore(night: b, previous: Array(pastNights.suffix(8)), needHours: need).score.map(Double.init)
                     let input = RecoveryInput(hrv: hrv, restingHR: rhr, asleepHours: b.asleepMinutes / 60,
                                               efficiency: b.efficiency, skinTemp: b.skinTemp,
                                               respiratoryRate: b.respiratoryRate, sleepPerformance: perf)
@@ -314,10 +314,13 @@ public enum Bakeoff {
 
             // The wake day: strain, calories, heart rate.
             let rest = base?.restingHR ?? recInputs.last?.restingHR ?? 60
+            // Wateen's own strain counts from the usual resting HR (see StrainScore.loadPerMinute).
+            let usual = Baseline(history: pastNights).effortRestingHR ?? rest
+            func strainRest(_ info: MethodInfo) -> Double { info.id == StrainMethods.all[0].0.id ? usual : rest }
             let worn = n.dayEpochs.filter { $0.bpm != nil }
             let wornMinutes = Double(worn.count) / 2
             var st: [String: Double] = [:], kc: [String: Double] = [:]
-            for (info, fn) in StrainMethods.all { if let x = fn(n.dayEpochs, rest, profile.age, profile.female) { st[info.id] = x } }
+            for (info, fn) in StrainMethods.all { if let x = fn(n.dayEpochs, strainRest(info), profile.age, profile.female) { st[info.id] = x } }
             let dayMinutes = 1440.0   // a Whoop cycle is a full day, resting burn included
             for (info, fn) in CalorieMethods.all { if let x = fn(n.dayEpochs, dayMinutes, rest, profile) { kc[info.id] = x } }
             add(.strain, day, r(.strain), st)
@@ -336,7 +339,7 @@ public enum Bakeoff {
                 add(.workoutFound, wo.start, 100, [ownDetect.id: overlap >= end.timeIntervalSince(wo.start) / 2 ? 100 : 0], label: label)
                 guard ep.compactMap(\.bpm).count >= 10 else { continue }
                 var s: [String: Double] = [:], k: [String: Double] = [:]
-                for (info, fn) in StrainMethods.all { if let x = fn(ep, rest, profile.age, profile.female) { s[info.id] = x } }
+                for (info, fn) in StrainMethods.all { if let x = fn(ep, strainRest(info), profile.age, profile.female) { s[info.id] = x } }
                 let mins = end.timeIntervalSince(wo.start) / 60
                 for (info, fn) in CalorieMethods.all {
                     // Workout calories: the activity part only plus its share of resting burn, as Whoop shows.
@@ -559,7 +562,7 @@ public struct BakeoffChoice: Codable, Hashable, Sendable {
             return RecoveryInput(hrv: v, restingHR: r, asleepHours: h.asleepMinutes / 60, efficiency: h.efficiency, skinTemp: h.skinTemp,
                                  respiratoryRate: h.respiratoryRate)
         }
-        let perf = SleepScore(night: night, previous: Array(history.suffix(4)), needHours: needHours).score.map(Double.init)
+        let perf = SleepScore(night: night, previous: Array(history.suffix(8)), needHours: needHours).score.map(Double.init)
         let t = RecoveryInput(hrv: hrv, restingHR: rhr, asleepHours: night.asleepMinutes / 60, efficiency: night.efficiency, skinTemp: night.skinTemp,
                               respiratoryRate: night.respiratoryRate, sleepPerformance: perf)
         guard let s = adjust(.recovery, Self.mean(fns.map { $0(t, inputs, needHours) })) else { return base }

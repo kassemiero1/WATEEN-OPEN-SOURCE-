@@ -69,6 +69,6 @@ extension SleepNight {
         SleepNight(inBed: inBed, outOfBed: outOfBed, stages: stages, asleepMinutes: asleepMinutes, efficiency: efficiency,
                    latencyMinutes: latencyMinutes, wakeups: wakeups, minutes: minutes, rmssd: newRMSSD, restingHR: newRHR,
                    skinTemp: skinTemp, source: source, liveOnly: liveOnly, coverage: coverage, hrvCoverage: hrvCoverage,
-                   respiratoryRate: respiratoryRate, effortHR: effortHR)
+                   respiratoryRate: respiratoryRate, effortHR: effortHR, skinTempMean: skinTempMean)
     }
 }

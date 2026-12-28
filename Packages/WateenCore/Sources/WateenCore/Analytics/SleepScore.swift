@@ -4,16 +4,12 @@ import Foundation
 //
 // Three parts, each 0-100, shown separately so the score is never a black box:
 //   Hours:       asleep / need, capped at 100.
-//   Regularity:  how much tonight's sleep window (fell asleep to woke) overlaps
-//                each of the previous 4 nights by clock time: overlap / union,
-//                averaged.
-// In the spirit of the Sleep Regularity Index (Phillips et al.
-//                2017), not the SRI itself. Needs 1 earlier night. Naps count
-//                as sleep in each day's window.
+//   Regularity:  WHOOP's sleep consistency: was
+//                each minute of the day before waking spent the same way, asleep or
+//                awake, as on each of the 4 days before it. Naps count.
 //   Efficiency:  asleep / in bed.
-// Score = 0.78 x min(100, hours / 0.76): Whoop's sleep % follows hours against
-// need and stops near 78 % once about three quarters of the need is slept. Regularity and
-// efficiency are still shown as parts; by default they don't move the score.
+// Score: WhoopTuning.sleepScore, an S-curve of hours against need plus a little for
+// regularity and efficiency.
 // The shape and weights are WhoopTuning.current's: these by default, retuned
 // to each Whoop export the person imports.
 
@@ -25,31 +21,16 @@ public struct SleepScore: Sendable, Equatable {
 
     public enum Band: String, Sendable { case good, fair, low }
 
-    /// - Parameter naps: recent naps; each counts toward the night that follows it.
+    /// - Parameters:
+    ///   - previous: earlier sleeps; the last 4 days before this one count, more does no harm.
+    ///   - naps: naps in those days and before this night.
     public init(night: SleepNight, previous: [SleepNight], needHours: Double, naps: [Nap] = []) {
         guard needHours > 0, night.asleepMinutes > 0 else {
             hours = 0; regularity = nil; efficiency = 0; score = nil; return
         }
         hours = min(100, night.asleepMinutes / 60 / needHours * 100)
         efficiency = min(100, max(0, night.efficiency * 100))
-        let prev = Array(previous.suffix(4))
-        if !prev.isEmpty {
-            // A day's sleep: the night plus naps since the night before it.
-            let all = previous + [night]
-            func dayMask(_ n: SleepNight) -> [Bool] {
-                var m = Self.clockMask(from: n.fellAsleep, to: n.outOfBed)
-                let before = all.last { $0.outOfBed <= n.inBed }?.outOfBed ?? n.inBed.addingTimeInterval(-86400)
-                for nap in naps where nap.start >= before && nap.end <= n.inBed {
-                    for (i, on) in Self.clockMask(from: nap.start, to: nap.end).enumerated() where on { m[i] = true }
-                }
-                return m
-            }
-            let tonight = dayMask(night)
-            let overlaps = prev.map { Self.overlap(tonight, dayMask($0)) }
-            regularity = 100 * overlaps.reduce(0, +) / Double(overlaps.count)
-        } else {
-            regularity = nil
-        }
+        regularity = SleepConsistency.percent(of: night, previous: previous, naps: naps)
         score = Int(Self.combine(hours: hours, regularity: regularity, efficiency: efficiency).rounded())
     }
 
@@ -61,28 +42,6 @@ public struct SleepScore: Sendable, Equatable {
     public var band: Band? {
         guard let score else { return nil }
         return score >= 85 ? .good : score >= 70 ? .fair : .low
-    }
-
-    /// Minutes of the clock day (0-1439) spent asleep between two times.
-    static func clockMask(from start: Date, to end: Date, calendar: Calendar = .current) -> [Bool] {
-        var mask = [Bool](repeating: false, count: 1440)
-        let length = Int((end.timeIntervalSince(start) / 60).rounded())
-        guard length > 0 else { return mask }
-        if length >= 1440 { return [Bool](repeating: true, count: 1440) }
-        let c = calendar.dateComponents([.hour, .minute], from: start)
-        let first = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-        for k in 0..<length { mask[(first + k) % 1440] = true }
-        return mask
-    }
-
-    /// Overlap / union of two clock masks, 0-1 (0 if both empty).
-    static func overlap(_ a: [Bool], _ b: [Bool]) -> Double {
-        var both = 0, either = 0
-        for i in 0..<min(a.count, b.count) {
-            if a[i] && b[i] { both += 1 }
-            if a[i] || b[i] { either += 1 }
-        }
-        return either == 0 ? 0 : Double(both) / Double(either)
     }
 
     /// Mean distance in minutes between a clock time and earlier clock times (wrapping at midnight).
@@ -97,6 +56,49 @@ public struct SleepScore: Sendable, Equatable {
             return min(d, 1440 - d)
         }
         return diffs.reduce(0, +) / Double(max(1, diffs.count))
+    }
+}
+
+// MARK: - Sleep consistency
+
+/// How alike the days are, minute by minute: the 24 hours up to waking next to each of the
+/// 4 days before them, as the share of minutes spent the same way (asleep or awake; naps
+/// count as sleep). A day earlier counts 0.7 as much each step back, and the share is cubed.
+///
+/// The minute-by-minute comparison is the Sleep Regularity Index's (Phillips et al. 2017).
+/// Real minutes, not clock times, so it needs
+/// no time zone. A day with no sleep recorded is left out.
+public enum SleepConsistency {
+    public static let days = 4
+    static let fade = 0.7, power = 3.0
+
+    /// 0-100; nil when none of the 4 days before has a recorded sleep.
+    public static func percent(of night: SleepNight, previous: [SleepNight], naps: [Nap] = []) -> Double? {
+        percent(sleeps: (previous + [night]).map { ($0.fellAsleep, $0.outOfBed) } + naps.filter { $0.end <= night.outOfBed }.map { ($0.start, $0.end) },
+                wake: night.outOfBed)
+    }
+
+    public static func percent(sleeps: [(from: Date, to: Date)], wake: Date) -> Double? {
+        func minute(_ d: Date) -> Int { Int((d.timeIntervalSinceReferenceDate / 60).rounded(.down)) }
+        let day = 1440, end = minute(wake), first = end - day * (days + 1)
+        var asleep = [Bool](repeating: false, count: day * (days + 1))
+        for s in sleeps {
+            let a = max(0, minute(s.from) - first), b = min(asleep.count, minute(s.to) - first)
+            if a < b { for i in a..<b { asleep[i] = true } }
+        }
+        let today = day * days
+        var sum = 0.0, weights = 0.0, weight = 1.0
+        for back in 1...days {
+            let from = today - day * back
+            var same = 0, any = false
+            for i in 0..<day {
+                if asleep[from + i] { any = true }
+                if asleep[from + i] == asleep[today + i] { same += 1 }
+            }
+            if any { sum += weight * Double(same) / Double(day); weights += weight }
+            weight *= fade
+        }
+        return weights > 0 ? 100 * pow(sum / weights, power) : nil
     }
 }
 
@@ -120,10 +122,10 @@ public enum SleepDebt {
             let strainDay = Calendar.current.startOfDay(for: prevWake ?? n.inBed.addingTimeInterval(-12 * 3600))
             let strain = strainOfDay?(strainDay).map(SleepNeed.strainHours) ?? 0
             let from = prevWake ?? n.inBed.addingTimeInterval(-86400)
-            let napHours = naps.filter { $0.start >= from && $0.end <= n.inBed }.map(\.minutes).reduce(0, +) / 60
+            let napHours = naps.filter { $0.start >= from && $0.end <= n.inBed }.map(\.asleepMinutes).reduce(0, +) / 60
             // Naps come off each night's need in full (as NightNeed.lessNap).
             let need = max(minNeedHours, needHours + strain + debt - napHours)
-            debt = min(maxHours, share * max(0, need - n.asleepMinutes / 60))
+            debt = carried(need: need, slept: n.asleepMinutes / 60)
             prevWake = n.outOfBed
         }
         return debt
@@ -132,9 +134,11 @@ public enum SleepDebt {
     /// Nights of an extra hour needed to pay it back (rounded up).
     public static let maxHours = 127.0 / 60
 
-    /// Share of a night's shortfall carried as debt. Was 0.5 with the need never more than an
-    /// hour under the baseline.
-    public static let share = 0.8
+    /// The debt one night leaves, hours: part of the shortfall, less of it after a very short night.
+    public static func carried(need: Double, slept: Double) -> Double {
+        let short = max(0, need - slept)
+        return min(maxHours, short * (slept < 0.57 * need ? 0.5 : 9.0 / 14))
+    }
     /// The lowest a night's need goes, however long the naps before it.
     public static let minNeedHours = 1.0
 
@@ -148,8 +152,12 @@ public enum SleepDebt {
 public struct Nap: Codable, Hashable, Sendable {
     public let start: Date
     public let end: Date
+    /// Minutes asleep between the two; nil: all of them.
+    public let asleep: Double?
     public var minutes: Double { end.timeIntervalSince(start) / 60 }
-    public init(start: Date, end: Date) { self.start = start; self.end = end }
+    /// What comes off the sleep need: WHOOP takes a nap's minutes asleep, not its length.
+    public var asleepMinutes: Double { asleep ?? minutes }
+    public init(start: Date, end: Date, asleep: Double? = nil) { self.start = start; self.end = end; self.asleep = asleep }
 }
 
 public enum NapDetector {
@@ -162,7 +170,7 @@ public enum NapDetector {
         let asleep = n.asleepMinutes
         // Up to 4.5 h in bed.
         guard asleep >= minMinutes, n.outOfBed.timeIntervalSince(n.inBed) <= 4.5 * 3600 else { return nil }
-        return Nap(start: n.fellAsleep, end: n.outOfBed)
+        return Nap(start: n.fellAsleep, end: n.outOfBed, asleep: asleep)
     }
 
     /// Epochs the band sent movement for. Each second reaches the phone twice: at once as a

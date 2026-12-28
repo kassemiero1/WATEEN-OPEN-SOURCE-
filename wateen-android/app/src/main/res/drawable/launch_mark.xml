@@ -1,0 +1,4 @@
+<!-- The faint ring of the logo, the same in both languages, while Android starts the app, 90 dp in the middle of the 288 dp the system gives it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+    <path android:pathData="M144,104.4 A39.6,39.6 0 1,1 143.99,104.4 Z" android:strokeColor="#29FFFFFF" android:strokeWidth="4.05" />
+</vector>

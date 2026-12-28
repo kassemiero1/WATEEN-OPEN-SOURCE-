@@ -85,6 +85,7 @@ struct StrainView: View {
     @AppStorage(StrainTarget.onKey) private var targetOn = true
     @AppStorage(StrainTarget.goalKey) private var ownGoal = 0.0
     @State private var showTarget = false
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     /// From Recovery, else your own goal (Strain Target sheet); none when switched off.
     private var target: ClosedRange<Double>? {
@@ -101,29 +102,7 @@ struct StrainView: View {
     @ViewBuilder private var bodyCore: some View {
         let shown = past.map { $0.strainValue } ?? insights.strain?.strain
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Tap the ring for WHOOP's Strain Target sheet.
-                Button { showTarget = true } label: {
-                    StrainRing(strain: shown, target: target).frame(maxWidth: .infinity).contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(past != nil)
-                .accessibilityHint(tr("Opens Strain target"))
-                .padding(.top, 8)
-                .sheet(isPresented: $showTarget) { StrainTargetView() }
-                contributors.padding(.top, 30)
-
-                if !weekDays.isEmpty {
-                    WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
-                    weeklyTrends.padding(.top, 10)
-                }
-
-                if let past {
-                    pastActivities(past).padding(.top, 34)
-                } else {
-                    MoreFromWateenStrain(target: target).padding(.top, 34)
-                }
-            }
+            Group { if newDesign { AnyView(newer(shown)) } else { AnyView(earlier(shown)) } }
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
         .whoopPage()
@@ -137,10 +116,113 @@ struct StrainView: View {
         .task(id: insights.updated) { await load() }
     }
 
+    /// Tap the ring for WHOOP's Strain Target sheet.
+    private func ring(_ shown: Double?) -> some View {
+        Button { showTarget = true } label: {
+            StrainRing(strain: shown, target: target).frame(maxWidth: .infinity).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(past != nil)
+        .accessibilityHint(tr("Opens Strain target"))
+        .padding(.top, 8)
+        .sheet(isPresented: $showTarget) { StrainTargetView() }
+    }
+
+    private func earlier(_ shown: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ring(shown)
+            contributors.padding(.top, 30)
+
+            if !weekDays.isEmpty {
+                WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
+                weeklyTrends.padding(.top, 10)
+            }
+
+            if let past {
+                pastActivities(past).padding(.top, 34)
+            } else {
+                MoreFromWateenStrain(target: target).padding(.top, 34)
+            }
+        }
+    }
+
+    /// The new design: the day in a sentence, the target, a tile for each part, then one weekly chart at a time.
+    private func newer(_ shown: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ring(shown)
+            PageSays(sentence: .strain(shown, target: target, today: past == nil))
+            VStack(spacing: 12) {
+                if past == nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(tr("Today's target")).homeCaps(12)
+                        StrainTargetParts(target: target)
+                            .font(.w(16)).foregroundStyle(.wText).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .newCard()
+                }
+                tiles
+                if past == nil { StrainCalibration() }
+            }
+            .padding(.top, 24)
+
+            PageHead(title: "Activities")
+            if let past { pastList(past) } else { ActivitiesCard(workouts: insights.workouts) }
+
+            if !weekDays.isEmpty {
+                PageHead(title: "Weekly Trends")
+                WeekCard(charts: charts)
+            }
+
+            VStack(alignment: .leading, spacing: 16) {
+                if let past {
+                    pastTotals(past)
+                } else {
+                    ZonesCard(strain: insights.strain, showMax: true)
+                    MovementSection()
+                    StrainRecoveryGuideLink()
+                }
+            }
+            .padding(.top, 18)
+        }
+        .ringGlow(shown == nil ? nil : Palette.activity)
+    }
+
+    @ViewBuilder private var tiles: some View {
+        let zones = weekDays.map(zonesOn)
+        TilePair {
+            PageTile(title: "HR zones 1-3", place: .zones(.low), tint: ZoneColor.all[1], value: todayZones.map(low),
+                     usual: avg(measured.compactMap { $0.zones.map(low) }), week: zones.map { $0.map(low) }) { Fmt.clock(minutes: $0) }
+        } b: {
+            PageTile(title: "HR zones 4-5", place: .zones(.high), tint: ZoneColor.all[3], value: todayZones.map(high),
+                     usual: avg(measured.compactMap { $0.zones.map(high) }), week: zones.map { $0.map(high) }) { Fmt.clock(minutes: $0) }
+        }
+        TilePair {
+            PageTile(title: "Strength activity time", place: .zones(.strength), tint: Palette.activity, value: dayHasStrain ? todayStrength : nil,
+                     usual: avg(measured.map { StrainLoader.strengthMinutes($0.workouts, on: $0.day) }), week: weekStrength) { Fmt.clock(minutes: $0) }
+        } b: {
+            PageTile(title: "Steps", place: .trend(.steps), tint: Palette.activity, value: daySteps.map(Double.init),
+                     usual: avg(priorSteps), week: weekSteps, step: 50) { Fmt.number($0) }
+        }
+    }
+
     /// An earlier day's activities, each opening its own page, and its totals.
     private func pastActivities(_ d: PastDay) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             WSectionTitle(title: "Activities") { EmptyView() }.padding(.horizontal, 4)
+            pastList(d)
+            pastTotals(d)
+        }
+    }
+
+    private func pastTotals(_ d: PastDay) -> some View {
+        HStack(spacing: Spacing.xs) {
+            StatTile(value: d.kcal.map { Fmt.kcal($0) }, label: "Calories")
+            StatTile(value: d.steps.map { Fmt.number($0) }, label: "Steps")
+        }
+    }
+
+    private func pastList(_ d: PastDay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             if d.workouts.isEmpty {
                 PendingNote(text: "No activities were detected on this day.").padding(.horizontal, 4)
             }
@@ -161,10 +243,6 @@ struct StrainView: View {
                     .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
-            }
-            HStack(spacing: Spacing.xs) {
-                StatTile(value: d.kcal.map { Fmt.kcal($0) }, label: "Calories")
-                StatTile(value: d.steps.map { Fmt.number($0) }, label: "Steps")
             }
         }
     }
@@ -193,22 +271,25 @@ struct StrainView: View {
 
     // MARK: Contributors (WHOOP: four rows under the ring with a notch pointing at it)
 
-    private var contributors: some View {
+    private var priorSteps: [Double] {
         let today = past?.label ?? Fmt.calendar.startOfDay(for: .now)
-        let priorSteps = stepSeries.filter { $0.day < today }.map(\.value)
-        return VStack(spacing: 0) {
-            row("Heart rate zones 1-3", symbol: "heart", value: todayZones.map(low),
+        return stepSeries.filter { $0.day < today }.map(\.value)
+    }
+
+    private var contributors: some View {
+        VStack(spacing: 0) {
+            row("Heart rate zones 1-3", .zones(.low), symbol: "heart", value: todayZones.map(low),
                 avg: measured.isEmpty ? nil : avg(measured.compactMap { $0.zones.map(low) }), step: 0.5) { Fmt.clock(minutes: $0) }
             Divider().overlay(.wSeparator)
-            row("Heart rate zones 4-5", symbol: "heart.fill", value: todayZones.map(high),
+            row("Heart rate zones 4-5", .zones(.high), symbol: "heart.fill", value: todayZones.map(high),
                 avg: measured.isEmpty ? nil : avg(measured.compactMap { $0.zones.map(high) }), step: 0.5) { Fmt.clock(minutes: $0) }
             Divider().overlay(.wSeparator)
-            row("Strength activity time", symbol: "dumbbell", value: dayHasStrain ? todayStrength : nil,
+            row("Strength activity time", .zones(.strength), symbol: "dumbbell", value: dayHasStrain ? todayStrength : nil,
                 avg: measured.isEmpty ? nil : avg(measured.map { StrainLoader.strengthMinutes($0.workouts, on: $0.day) }), step: 0.5) {
                 Fmt.clock(minutes: $0)
             }
             Divider().overlay(.wSeparator)
-            row("Steps", symbol: "shoeprints.fill", value: daySteps.map(Double.init), avg: avg(priorSteps), step: 50) {
+            row("Steps", .trend(.steps), symbol: "shoeprints.fill", value: daySteps.map(Double.init), avg: avg(priorSteps), step: 50) {
                 Fmt.number($0)
             }
             HStack(spacing: 12) {
@@ -232,9 +313,10 @@ struct StrainView: View {
         }
     }
 
-    private func row(_ title: String, symbol: String, value: Double?, avg: Double?, step: Double,
+    /// Opens its Trend View, as in WHOOP.
+    private func row(_ title: String, _ target: TrendPlace, symbol: String, value: Double?, avg: Double?, step: Double,
                      fmt: @escaping (Double) -> String) -> some View {
-        HStack(spacing: 12) {
+        NavigationLink { target.page(month: true) } label: { HStack(spacing: 12) {
             Image(systemName: symbol).font(.w(16)).foregroundStyle(.wText2).frame(width: 24)
             Text(tr(title)).homeCaps(11.3).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 8)
@@ -247,7 +329,10 @@ struct StrainView: View {
             }
         }
         .frame(height: 76)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine) }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Trend view"))
     }
 
     // MARK: Weekly trends
@@ -265,56 +350,57 @@ struct StrainView: View {
         return history.first { $0.day == d }?.zones
     }
 
-    private var weeklyTrends: some View {
-        let days = weekDays
-        let strainBy = Dictionary(strainSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
-        let stepsBy = Dictionary(stepSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
-        let strain: [Double?] = days.map { Fmt.calendar.isDateInToday($0) ? insights.strain?.strain ?? strainBy[$0] : strainBy[$0] }
-        let steps: [Double?] = days.map { Fmt.calendar.isDateInToday($0) ? insights.steps.map(Double.init) ?? stepsBy[$0] : stepsBy[$0] }
-        let calBy = Dictionary(calSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
-        let cals: [Double?] = days.map { Fmt.calendar.isDateInToday($0) ? insights.burn?.totalKcal ?? calBy[$0] : calBy[$0] }
-        let zones = days.map(zonesOn)
-        let strength: [Double?] = days.map { d in
+    /// A number for each of the week's days, today as the page shows it.
+    private func weekly(_ series: [TrendPoint], today: Double?) -> [Double?] {
+        let by = Dictionary(series.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
+        return weekDays.map { Fmt.calendar.isDateInToday($0) ? today ?? by[$0] : by[$0] }
+    }
+    private var weekSteps: [Double?] { weekly(stepSeries, today: insights.steps.map(Double.init)) }
+    private var weekStrength: [Double?] {
+        weekDays.map { d in
             if Fmt.calendar.isDateInToday(d) { return insights.strain == nil ? nil : todayStrength }
             return history.first { $0.day == d }.flatMap { $0.zones == nil ? nil : StrainLoader.strengthMinutes($0.workouts, on: d) }
         }
-        return VStack(spacing: 16) {
-            card("Strain", .trend(.strain)) {
-                WeekBars(days: days, max: 21, values: strain, label: { Fmt.decimal($0) }, tint: { _, _ in Palette.activity })
-            }
-            card("HR zones 1-3", .zones(.low)) {
-                VStack(alignment: .trailing, spacing: 10) {
-                    HStack(spacing: 14) { key(ZoneColor.all[0], "Zone 1"); key(ZoneColor.all[1], "Zone 2"); key(ZoneColor.all[2], "Zone 3") }
-                    WeekStacks(days: days, stacks: zones.map { z in
-                        z.map { [($0[0], ZoneColor.all[0]), ($0[1], ZoneColor.all[1]), ($0[2], ZoneColor.all[2])] }
-                    }, label: { s in Fmt.clock(minutes: s.reduce(0) { $0 + $1.0 }) }, fill: false)
-                }
-            }
-            card("HR zones 4-5", .zones(.high)) {
-                VStack(alignment: .trailing, spacing: 10) {
-                    HStack(spacing: 14) { key(ZoneColor.all[3], "Zone 4"); key(ZoneColor.all[4], "Zone 5") }
-                    WeekStacks(days: days, stacks: zones.map { z in
-                        z.map { [($0[3], ZoneColor.all[3]), ($0[4], ZoneColor.all[4])] }
-                    }, label: { s in Fmt.clock(minutes: s.reduce(0) { $0 + $1.0 }) }, fill: false)
-                }
-            }
-            card("Steps", .trend(.steps)) {
-                WeekBars(days: days, max: nil, values: steps, label: { Fmt.number($0) }, tint: { _, _ in Palette.activity })
-            }
-            if cals.contains(where: { $0 != nil }) {
-                card("Calories", .trend(.calories)) {
-                    WeekBars(days: days, max: nil, values: cals, label: { Fmt.number($0) }, tint: { _, _ in Palette.activity })
-                }
-            }
-            card("Strength activity time", .zones(.strength)) {
-                WeekBars(days: days, max: nil, values: strength, label: { Fmt.clock(minutes: $0) }, tint: { _, _ in Palette.activity })
-            }
+    }
+
+    private var charts: [WeekChart] {
+        let days = weekDays
+        let zones = days.map(zonesOn)
+        let cals = weekly(calSeries, today: insights.burn?.totalKcal)
+        var out = [
+            WeekChart("Strain", "Strain", .strain) {
+                WeekBars(days: days, max: 21, values: weekly(strainSeries, today: insights.strain?.strain), label: { Fmt.decimal($0) }, tint: { _, _ in Palette.activity })
+            },
+            WeekChart("HR zones 1-3", "HR zones 1-3", .zones(.low)) { stacks(days, zones, [0, 1, 2]) },
+            WeekChart("HR zones 4-5", "HR zones 4-5", .zones(.high)) { stacks(days, zones, [3, 4]) },
+            WeekChart("Steps", "Steps", .steps) {
+                WeekBars(days: days, max: nil, values: weekSteps, label: { Fmt.number($0) }, tint: { _, _ in Palette.activity })
+            },
+        ]
+        if cals.contains(where: { $0 != nil }) {
+            out.append(WeekChart("Calories", "Calories", .calories) {
+                WeekBars(days: days, max: nil, values: cals, label: { Fmt.number($0) }, tint: { _, _ in Palette.activity })
+            })
+        }
+        out.append(WeekChart("Strength activity time", "Strength", .zones(.strength)) {
+            WeekBars(days: days, max: nil, values: weekStrength, label: { Fmt.clock(minutes: $0) }, tint: { _, _ in Palette.activity })
+        })
+        return out
+    }
+
+    private func stacks(_ days: [Date], _ zones: [[Double]?], _ which: [Int]) -> some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            HStack(spacing: 14) { ForEach(which, id: \.self) { i in key(ZoneColor.all[i], "Zone \(i + 1)") } }
+            WeekStacks(days: days, stacks: zones.map { z in z.map { z in which.map { (z[$0], ZoneColor.all[$0]) } } },
+                       label: { s in Fmt.clock(minutes: s.reduce(0) { $0 + $1.0 }) }, fill: false)
         }
     }
 
-    enum Target { case trend(TrendMetric), zones(ZoneTrendView.Kind) }
+    private var weeklyTrends: some View {
+        VStack(spacing: 16) { ForEach(charts) { c in card(c.title, c.place) { c.content } } }
+    }
 
-    @ViewBuilder private func card<C: View>(_ title: String, _ target: Target, @ViewBuilder content: () -> C) -> some View {
+    @ViewBuilder private func card<C: View>(_ title: String, _ target: TrendPlace, @ViewBuilder content: () -> C) -> some View {
         let box = VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text(tr(title)).homeCaps(12)
@@ -326,12 +412,7 @@ struct StrainView: View {
         .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        NavigationLink {
-            switch target {
-            case .trend(let m): TrendsView(metric: m)
-            case .zones(let k): ZoneTrendView(kind: k)
-            }
-        } label: { box }.buttonStyle(.plain)
+        NavigationLink { target.page() } label: { box }.buttonStyle(.plain)
     }
 
     private func key(_ color: Color, _ title: String) -> some View {
@@ -351,12 +432,9 @@ private struct StrainRing: View {
               band: target.map { ($0.lowerBound / 21)...($0.upperBound / 21) },
               tick: target.map { ($0.lowerBound + $0.upperBound) / 2 / 21 }) {
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    WateenMarkView(size: 15)
-                    Text("وتين").font(.custom("ElMessiri-Bold", size: 15)).foregroundStyle(.wText2)
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .accessibilityHidden(true)
+                WateenNameView(size: 16).foregroundStyle(.wText2)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityHidden(true)
                 DialNumber(value: strain.map { Fmt.decimal($0) }, size: 66).padding(.top, 2)
                 Text("Strain").homeCaps(12.5).padding(.top, 6)
             }
@@ -372,35 +450,15 @@ private struct StrainRing: View {
 private struct MoreFromWateenStrain: View {
     let target: ClosedRange<Double>?
     @ObservedObject private var insights = BandInsights.shared
-    @State private var showPlan = false
-    @State private var showTargetSheet = false
-    @AppStorage(StrainTarget.onKey) private var targetOn = true
 
     var body: some View {
         let strain = insights.strain
         VStack(alignment: .leading, spacing: 16) {
             WSectionTitle(title: "More from Wateen") { EmptyView() }.padding(.horizontal, 4)
 
-            CalibrationStrip(goal: 3, done: min(insights.baseline.hrvNights, insights.baseline.rhrNights),
-                             text: "Wear the band to sleep for %lld more nights to get your personal daily strain target.")
+            StrainCalibration()
 
-            AICard(title: "Today's target") {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-                    ClaimChip(kind: .estimate)
-                    Text(targetLine)
-                }
-                if let target {
-                    TargetBar(strain: strain?.strain ?? 0, target: target).padding(.top, Spacing.xs)
-                }
-                HStack(spacing: 10) {
-                    Button { showTargetSheet = true } label: { Text("Strain target").frame(maxWidth: .infinity) }
-                    Button { showPlan = true } label: { Text("Plan a workout").frame(maxWidth: .infinity) }
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .padding(.top, Spacing.xs)
-            }
-            .sheet(isPresented: $showPlan) { StrainPlanSheet() }
-            .sheet(isPresented: $showTargetSheet) { StrainTargetView() }
+            AICard(title: "Today's target") { StrainTargetParts(target: target) }
 
             HStack(spacing: Spacing.xs) {
                 StatTile(value: insights.burn.map { Fmt.kcal($0.totalKcal) }, label: "Calories burned")
@@ -417,6 +475,43 @@ private struct MoreFromWateenStrain: View {
             StrainRecoveryGuideLink()
         }
     }
+}
+
+private struct StrainCalibration: View {
+    @ObservedObject private var insights = BandInsights.shared
+    var body: some View {
+        CalibrationStrip(goal: 3, done: min(insights.baseline.hrvNights, insights.baseline.rhrNights),
+                         text: "Wear the band to sleep for %lld more nights to get your personal daily strain target.")
+    }
+}
+
+/// Where today's target comes from, the bar, and the ways to change or reach it.
+private struct StrainTargetParts: View {
+    let target: ClosedRange<Double>?
+    @ObservedObject private var insights = BandInsights.shared
+    @State private var showPlan = false
+    @State private var showTargetSheet = false
+    @AppStorage(StrainTarget.onKey) private var targetOn = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                ClaimChip(kind: .estimate)
+                Text(targetLine)
+            }
+            if let target {
+                TargetBar(strain: insights.strain?.strain ?? 0, target: target).padding(.top, Spacing.xs)
+            }
+            HStack(spacing: 10) {
+                Button { showTargetSheet = true } label: { Text("Strain target").frame(maxWidth: .infinity) }
+                Button { showPlan = true } label: { Text("Plan a workout").frame(maxWidth: .infinity) }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, Spacing.xs)
+        }
+        .sheet(isPresented: $showPlan) { StrainPlanSheet() }
+        .sheet(isPresented: $showTargetSheet) { StrainTargetView() }
+    }
 
     private var targetText: String? {
         target.map { Fmt.decimal($0.lowerBound, 0) + "–" + Fmt.decimal($0.upperBound, 0) }
@@ -424,7 +519,7 @@ private struct MoreFromWateenStrain: View {
 
     /// Says where today's target comes from: Recovery, your own goal, or nothing yet.
     private var targetLine: String {
-        let note = tr("Strain is worked out from heart rate (Banister TRIMP), so it's an estimate.")
+        let note = tr("Strain is worked out from your heart rate, so it's an estimate.")
         if !targetOn { return tr("The Strain target is off. Switch it on in Strain target.") }
         if let t = targetText {
             return (insights.recovery != nil ? tr("Aim for about %@ today, from your Recovery.", t)
@@ -437,6 +532,7 @@ private struct MoreFromWateenStrain: View {
 /// Minutes in each of the five zones today, with the bpm ranges and a link to edit them.
 private struct ZonesCard: View {
     let strain: StrainScore?
+    var showMax = false
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 62
     @ScaledMetric(relativeTo: .footnote) private var valueWidth: CGFloat = 52
     @ObservedObject private var insights = BandInsights.shared
@@ -472,6 +568,16 @@ private struct ZonesCard: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(tr(names[i]) + "، " + range(i))
                         .accessibilityValue(minutes.map { Fmt.minutes($0) } ?? "—")
+                    }
+                    if showMax, let strain {
+                        Divider().overlay(.wSeparator)
+                        HStack {
+                            Text("Max HR used").foregroundStyle(.wText2)
+                            Spacer()
+                            Text(Fmt.bpm(strain.maxHR)).font(.w(.footnote, .semibold)).foregroundStyle(.wText)
+                        }
+                        .font(.w(.footnote))
+                        .accessibilityElement(children: .combine)
                     }
                     if strain == nil { PendingNote(text: "Minutes in each zone, from your heart-rate reserve (max minus resting).") }
                 }

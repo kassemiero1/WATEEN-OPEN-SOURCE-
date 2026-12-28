@@ -5,6 +5,7 @@ import WateenCore
 
 @main
 struct WateenApp: App {
+    @UIApplicationDelegateAdaptor(IconMenuDelegate.self) private var iconMenu
     /// Read so a change in setup or Settings re-renders the whole app at once.
     @AppStorage(AppLanguage.key) private var languageRaw = ""
     @AppStorage(AppDigits.key) private var digitsRaw = ""
@@ -14,6 +15,7 @@ struct WateenApp: App {
         MainThreadSampler.startIfAsked()
         #endif
         LocalizedLookupCache.install()
+        Logo.appIsArabic = { AppLanguage.isArabic }
         // A read or save of your data that goes wrong leaves a line in the connection log.
         SafeFile.onProblem = { ConnectionLog.add("Saved data: " + $0) }
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
@@ -45,7 +47,8 @@ struct WateenApp: App {
                 .environment(\.calendar, AppLanguage.formattingCalendar(raw: languageRaw, digits: digitsRaw))
                 .environment(\.layoutDirection, AppLanguage.resolved(raw: languageRaw) == .arabic ? .rightToLeft : .leftToRight)
                 .id(languageRaw + digitsRaw)
-                .onAppear { KeyboardDismissTap.shared.install() }
+                .onAppear { KeyboardDismissTap.shared.install(); IconMenu.refresh() }
+                .onOpenURL { AppRouter.shared.open($0) }
         }
         .modelContainer(for: [IntakeEntry.self, SavedFood.self])
     }
@@ -98,13 +101,17 @@ struct RootView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: todayPath.isEmpty)
         .environment(\.openCoach, OpenCoachAction { coachOpen = true })
         // WHOOP: the AI key opens a panel part way up; the full Coach is one tap inside it.
-        .sheet(isPresented: $coachOpen) { CoachSheet(page: .today) }
+        .sheet(isPresented: $coachOpen) { CoachSheet(page: tab == .nutrition ? .nutrition : tab == .health ? .health : .today) }
         .onAppear {
             if tab == .coach { tab = .today }
             // A tap that launched the app arrives before this view exists.
             openRequestedPage()
+            openFromOutside()
         }
         .onChange(of: router.request?.id) { openRequestedPage() }
+        .onChange(of: router.nutrition) { openFromOutside() }
+        // As it is asked, before Home takes the request.
+        .onReceive(router.$startActivity) { if $0 { coachOpen = false; tab = .today; todayPath = NavigationPath() } }
         .preferredColorScheme(appearance.colorScheme)
         .task {
             // Reconnect to a paired band and work out the latest scores.
@@ -112,6 +119,7 @@ struct RootView: View {
             BandInsights.shared.refresh()
             SigningExpiry.reschedule()
             SleepPlanner.syncReminder()
+            BandStore.shared.catchUp()
             #if DEBUG
             // Responsiveness test: -wateen.ui.route <page> acts like a notification tap;
             // -wateen.ui.flood 1 sends "new band data" 50 times a second for a minute,
@@ -134,6 +142,8 @@ struct RootView: View {
             if scenePhase == .active {
                 BandInsights.shared.refresh()
                 BandHub.ble.checkConnection()
+                WakeLoop.shared.tick()
+                Task { await PhoneAlarm.refresh() }
                 ClaudeConnector.syncIfDue(context: modelContext)
             }
             // Deletes and goal changes reach the widget when you leave the app.
@@ -149,6 +159,12 @@ struct RootView: View {
             OnboardingView()
                 .preferredColorScheme(appearance.colorScheme)
         }
+        .modifier(LaunchCovered(wanted: onboarded && router.request == nil && LaunchState.shared.covered))
+    }
+
+    /// The food widget shows Nutrition.
+    private func openFromOutside() {
+        if router.nutrition { router.nutrition = false; coachOpen = false; tab = .nutrition }
     }
 
     /// A notification was tapped: show Today with that page on top.
@@ -392,46 +408,67 @@ func tr(_ key: String, _ args: CVarArg...) -> String {
     return (AppLanguage.isArabic && !args.isEmpty ? ArabicCount.fix(text) : text).displayDigits
 }
 
-/// Arabic counted nouns: 1 يوم, يومين, 3–10 أيام, 11+ يوم. The catalog has one
+/// Arabic counted nouns: 1 يوم, يومين, 3–10 أيام, 11–99 يومًا, 100 يوم. The catalog has one
 /// form per key (tr() can't do Arabic plural rules), so fix them after formatting.
 enum ArabicCount {
-    /// singular, dual, plural (3–10)
-    static let nouns: [(String, String, String)] = [
-        ("يوم", "يومين", "أيام"), ("ليلة", "ليلتين", "ليالي"), ("ساعة", "ساعتين", "ساعات"),
-        ("دقيقة", "دقيقتين", "دقائق"), ("أسبوع", "أسبوعين", "أسابيع"), ("شهر", "شهرين", "أشهر"),
-        ("تمرين", "تمرينين", "تمارين"), ("مرة", "مرتين", "مرات"),
+    /// singular, dual, plural (3–10), counted (11–99)
+    static let nouns: [(String, String, String, String)] = [
+        ("يوم", "يومين", "أيام", "يومًا"), ("ليلة", "ليلتين", "ليالٍ", "ليلة"), ("ساعة", "ساعتين", "ساعات", "ساعة"),
+        ("دقيقة", "دقيقتين", "دقائق", "دقيقة"), ("أسبوع", "أسبوعين", "أسابيع", "أسبوعًا"), ("شهر", "شهرين", "أشهر", "شهرًا"),
+        ("تمرين", "تمرينين", "تمارين", "تمرينًا"), ("مرة", "مرتين", "مرات", "مرة"),
+        ("رسالة", "رسالتين", "رسائل", "رسالة"), ("نتيجة", "نتيجتين", "نتائج", "نتيجة"), ("نسخة", "نسختين", "نسخ", "نسخة"), ("نموذج", "نموذجين", "نماذج", "نموذجًا"),
+        ("عادة", "عادتين", "عادات", "عادة"), ("مجموعة", "مجموعتين", "مجموعات", "مجموعة"), ("نقطة", "نقطتين", "نقاط", "نقطة"), ("خطوة", "خطوتين", "خطوات", "خطوة"),
+        ("ثانية", "ثانيتين", "ثوانٍ", "ثانية"), ("مؤشر", "مؤشرين", "مؤشرات", "مؤشرًا"), ("صفحة", "صفحتين", "صفحات", "صفحة"), ("سنة", "سنتين", "سنوات", "سنة"),
     ]
 
-    /// Built once: making them for every label with a number took most of the time of
-    /// Today's stutters in Arabic.
-    private static let rules: [(regex: NSRegularExpression, one: String, two: String, few: String)] = nouns.compactMap { one, two, few in
-        let pattern = "(?<![0-9.,])([0-9]+) (\(one)|\(few))(?![\\p{L}])"
-        return (try? NSRegularExpression(pattern: pattern)).map { ($0, one, two, few) }
+    /// Every form of every noun in one pattern, longest first, built once: tr() runs this for most
+    /// labels, and it took most of the time of Today's stutters in Arabic. A pattern
+    /// per noun was 20 passes over each text.
+    private static let forms: [String: (one: String, two: String, few: String, many: String)] = {
+        var out: [String: (one: String, two: String, few: String, many: String)] = [:]
+        for n in nouns { for f in [n.0, n.2, n.3] where out[f] == nil { out[f] = (n.0, n.1, n.2, n.3) } }
+        return out
+    }()
+    private static let regex = try? NSRegularExpression(
+        pattern: "(?<![0-9.,])([0-9]+) (" + forms.keys.sorted { ($0.count, $0) > ($1.count, $1) }.joined(separator: "|") + ")(?![\\p{L}\\p{M}])")
+
+    /// A digit, a space, then an Arabic letter: one quick pass over the text.
+    private static func numberThenWord(_ text: String) -> Bool {
+        var step = 0
+        for s in text.unicodeScalars {
+            let v = s.value
+            if v >= 48 && v <= 57 { step = 1 }
+            else if step == 1 && v == 32 { step = 2 }
+            else if step == 2 && v >= 0x620 && v <= 0x64A { return true }
+            else { step = 0 }
+        }
+        return false
     }
 
     static func fix(_ text: String) -> String {
         // Only text with a digit followed by a counted noun needs any work.
-        guard text.contains(where: { $0.isASCII && $0.isNumber }),
-              nouns.contains(where: { text.contains($0.0) || text.contains($0.2) }) else { return text }
-        var out = text
-        for (regex, one, two, few) in rules {
-            let ns = out as NSString
-            var result = ""
-            var last = 0
-            for m in regex.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
-                result += ns.substring(with: NSRange(location: last, length: m.range.location - last))
-                let n = Int(ns.substring(with: m.range(at: 1))) ?? 0
-                switch n {
-                case 2: result += two
-                case 3...10: result += "\(n) \(few)"
-                default: result += "\(n) \(one)"
-                }
-                last = m.range.location + m.range.length
+        guard numberThenWord(text), let regex else { return text }
+        let ns = text as NSString
+        let found = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        guard !found.isEmpty else { return text }
+        var result = ""
+        var last = 0
+        for m in found {
+            result += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            last = m.range.location + m.range.length
+            guard let (one, two, few, many) = forms[ns.substring(with: m.range(at: 2))] else { result += ns.substring(with: m.range); continue }
+            let n = Int(ns.substring(with: m.range(at: 1))) ?? 0
+            switch n % 100 {
+            case 2 where n == 2:
+                // The subject of a sentence, or on its own: يومان. Elsewhere: يومين.
+                let before = result.trimmingCharacters(in: .whitespaces)
+                result += before.isEmpty || before.hasSuffix("بقي") || before.hasSuffix("بقيت") ? String(two.dropLast(2)) + "ان" : two
+            case 3...10: result += "\(n) \(few)"
+            case 11...99: result += "\(n) \(many)"
+            default: result += "\(n) \(one)"
             }
-            result += ns.substring(from: last)
-            out = result
         }
-        return out
+        return result + ns.substring(from: last)
     }
 }
 

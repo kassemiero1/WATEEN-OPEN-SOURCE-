@@ -17,10 +17,7 @@ import Foundation
 // Without a breathing rate (older nights) that term drops out.
 // The four weights are WhoopTuning.current's: these by default, retuned to
 // each Whoop export the person imports (see WhoopTuning).
-// Strain (0-21): Banister TRIMP (1991) per minute,
-//   TRIMP = sum(minutes * HRr * a * e^(b * HRr)), HRr = (HR - rest)/(max - rest)
-//   a, b = 0.64, 1.92 for men; Minutes under 25 % of
-// reserve add nothing. Max HR and
+// Max HR and
 // zones come from HeartZones (Karvonen; the user's max HR, else Tanaka).
 
 public struct Baseline: Sendable, Equatable {
@@ -36,7 +33,13 @@ public struct Baseline: Sendable, Equatable {
     public let effortRestingHR: Double?
     public let skinTemp: Double?
 
-    public static func == (a: Baseline, b: Baseline) -> Bool { a.nights == b.nights }
+    /// Every part: by the count alone, a baseline of 30 nights never looked new.
+    public static func == (a: Baseline, b: Baseline) -> Bool {
+        func same(_ x: (mean: Double, sd: Double)?, _ y: (mean: Double, sd: Double)?) -> Bool { x?.mean == y?.mean && x?.sd == y?.sd }
+        return a.nights == b.nights && a.hrvNights == b.hrvNights && a.rhrNights == b.rhrNights
+            && same(a.lnRMSSD, b.lnRMSSD) && same(a.restingHR, b.restingHR) && same(a.respiratoryRate, b.respiratoryRate)
+            && a.effortRestingHR == b.effortRestingHR && a.skinTemp == b.skinTemp
+    }
 
     public init(history: [SleepNight]) {
         let recent = Array(history.filter { !$0.lowQuality }.suffix(30))
@@ -69,6 +72,75 @@ public struct Baseline: Sendable, Equatable {
     public var isReady: Bool { lnRMSSD != nil && restingHR != nil }
 }
 
+// Saved with the last numbers, so Home opens on them (LastInsights in the app).
+extension Baseline: Codable {
+    private struct Usual: Codable { let mean, sd: Double }
+    private enum Key: String, CodingKey { case nights, hrvNights, rhrNights, lnRMSSD, restingHR, respiratoryRate, effortRestingHR, skinTemp }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        func usual(_ k: Key) throws -> (mean: Double, sd: Double)? {
+            try c.decodeIfPresent(Usual.self, forKey: k).map { (mean: $0.mean, sd: $0.sd) }
+        }
+        nights = try c.decode(Int.self, forKey: .nights)
+        hrvNights = try c.decode(Int.self, forKey: .hrvNights)
+        rhrNights = try c.decode(Int.self, forKey: .rhrNights)
+        lnRMSSD = try usual(.lnRMSSD)
+        restingHR = try usual(.restingHR)
+        respiratoryRate = try usual(.respiratoryRate)
+        effortRestingHR = try c.decodeIfPresent(Double.self, forKey: .effortRestingHR)
+        skinTemp = try c.decodeIfPresent(Double.self, forKey: .skinTemp)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(nights, forKey: .nights)
+        try c.encode(hrvNights, forKey: .hrvNights)
+        try c.encode(rhrNights, forKey: .rhrNights)
+        try c.encodeIfPresent(lnRMSSD.map { Usual(mean: $0.mean, sd: $0.sd) }, forKey: .lnRMSSD)
+        try c.encodeIfPresent(restingHR.map { Usual(mean: $0.mean, sd: $0.sd) }, forKey: .restingHR)
+        try c.encodeIfPresent(respiratoryRate.map { Usual(mean: $0.mean, sd: $0.sd) }, forKey: .respiratoryRate)
+        try c.encodeIfPresent(effortRestingHR, forKey: .effortRestingHR)
+        try c.encodeIfPresent(skinTemp, forKey: .skinTemp)
+    }
+}
+
+extension RecoveryScore: Codable {
+    private enum Key: String, CodingKey { case score, hrvZ, rhrZ, breathingZ, sleepScore, sleepPerformance, tempDelta, weights, ownScore, blend, middle }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        score = try c.decode(Int.self, forKey: .score)
+        hrvZ = try c.decode(Double.self, forKey: .hrvZ)
+        rhrZ = try c.decode(Double.self, forKey: .rhrZ)
+        breathingZ = try c.decodeIfPresent(Double.self, forKey: .breathingZ)
+        sleepScore = try c.decode(Double.self, forKey: .sleepScore)
+        sleepPerformance = try c.decode(Double.self, forKey: .sleepPerformance)
+        tempDelta = try c.decodeIfPresent(Double.self, forKey: .tempDelta)
+        let w = try c.decode([Double].self, forKey: .weights)
+        guard w.count == 4 else { throw DecodingError.dataCorruptedError(forKey: .weights, in: c, debugDescription: "4 weights") }
+        weights = (hrv: w[0], rhr: w[1], sleep: w[2], breathing: w[3])
+        ownScore = try c.decode(Int.self, forKey: .ownScore)
+        blend = try c.decode(Double.self, forKey: .blend)
+        middle = try c.decodeIfPresent(Double.self, forKey: .middle) ?? Self.curveMiddle
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(score, forKey: .score)
+        try c.encode(hrvZ, forKey: .hrvZ)
+        try c.encode(rhrZ, forKey: .rhrZ)
+        try c.encodeIfPresent(breathingZ, forKey: .breathingZ)
+        try c.encode(sleepScore, forKey: .sleepScore)
+        try c.encode(sleepPerformance, forKey: .sleepPerformance)
+        try c.encodeIfPresent(tempDelta, forKey: .tempDelta)
+        try c.encode([weights.hrv, weights.rhr, weights.sleep, weights.breathing], forKey: .weights)
+        try c.encode(ownScore, forKey: .ownScore)
+        try c.encode(blend, forKey: .blend)
+        try c.encode(middle, forKey: .middle)
+    }
+}
+
 public struct RecoveryScore: Sendable, Equatable {
     public private(set) var score: Int
     public let hrvZ: Double
@@ -88,9 +160,11 @@ public struct RecoveryScore: Sendable, Equatable {
     public let ownScore: Int
     /// The weighted sum of the parts that `curve` turns into the score.
     let blend: Double
+    /// The curve's middle this score used (WhoopTuning.current's when it was made).
+    let middle: Double
 
     /// - Parameters:
-    ///   - previous: earlier nights, for sleep consistency (up to 4 are used).
+    ///   - previous: earlier nights, for sleep consistency (the last 4 days count).
     ///   - naps: recent naps (they count as sleep for consistency).
     public init?(night: SleepNight, baseline: Baseline, sleepNeedHours: Double,
                  previous: [SleepNight] = [], naps: [Nap] = []) {
@@ -106,7 +180,8 @@ public struct RecoveryScore: Sendable, Equatable {
         weights = (t.wHRV, t.wRHR, t.wSleep, t.wBreathing)
         let z = weights.hrv * hrvZ - weights.rhr * rhrZ + weights.sleep * sleepScore - weights.breathing * (breathingZ ?? 0)
         blend = z
-        score = Int(min(99, max(1, Self.curve(z).rounded())))
+        middle = t.middle
+        score = Int(min(99, max(1, Self.curve(z, middle: t.middle).rounded())))
         ownScore = score
         tempDelta = night.skinTemp.flatMap { t in baseline.skinTemp.map { t - $0 } }
     }
@@ -128,13 +203,13 @@ public struct RecoveryScore: Sendable, Equatable {
         public var id: String { kind.rawValue }
     }
 
-    /// A normal day's score: the curve's middle, 100 / (1 + e^-0.35) = 58.7.
-    public static let neutral = 59
+    /// A normal day's score: the curve's middle, 100 / (1 + e^-0.35) = 58.7 before any tuning.
+    public var neutral: Int { Int(Self.curve(0, middle: middle).rounded()) }
 
     /// The score for a blend of the parts. An S-curve, steeper in the middle than the old
     /// straight line 55 + 20 z and flatter near 1 and 99.
-    public static func curve(_ blend: Double) -> Double {
-        100 / (1 + exp(-(curveMiddle + curveSlope * blend)))
+    public static func curve(_ blend: Double, middle: Double = curveMiddle) -> Double {
+        100 / (1 + exp(-(middle + curveSlope * blend)))
     }
     public static let curveMiddle = 0.35, curveSlope = 0.9
 
@@ -165,8 +240,8 @@ public struct RecoveryScore: Sendable, Equatable {
     /// Points for one unit of the blend: the curve's move from its middle over the blend
     /// (its slope there, about 21.8, when the blend is about 0).
     private var pointsPerUnit: Double {
-        let mid = Self.curve(0) / 100
-        return abs(blend) < 1e-6 ? 100 * Self.curveSlope * mid * (1 - mid) : (Self.curve(blend) - Self.curve(0)) / blend
+        let mid = Self.curve(0, middle: middle) / 100
+        return abs(blend) < 1e-6 ? 100 * Self.curveSlope * mid * (1 - mid) : Self.curve(blend, middle: middle) / blend - 100 * mid / blend
     }
 
     /// True when the shown score is Wateen's own method (so the drivers explain it exactly).
@@ -181,24 +256,35 @@ public struct RecoveryScore: Sendable, Equatable {
     }
 }
 
-public struct StrainScore: Sendable, Equatable {
+public struct StrainScore: Sendable, Equatable, Codable {
     public private(set) var strain: Double
+    /// Banister TRIMP over 25 % of reserve: what an activity needs to count (WorkoutDetector).
     public let trimp: Double
+    public let load: Double?
     /// Minutes in zones 1-5 (50-60 ... 90-100 % of heart-rate reserve, or the user's manual zones).
     public let zoneMinutes: [Double]
     public let maxHR: Double
     public let zones: HeartZones
-    /// Strain from Banister TRIMP:
-    /// Whoop describes strain as logarithmic. Not yet checked on hard training (no zone 4-5 time in
-    /// the data): an hour at 80 % of reserve alone gives about 11.5, and 21
-    /// needs TRIMP near 4,800, so it is all but unreachable, as on Whoop.
-    /// The numbers are WhoopTuning.current's: these by default, retuned to each Whoop export.
-    public static func fromTrimp(_ t: Double) -> Double {
-        (min(21, WhoopTuning.current.strain(trimp: t)) * 10).rounded() / 10
+    /// Strain for a load: WhoopTuning.current's curve (see WhoopTuning.strain(load:)), capped at
+    /// 21, to 0.1.
+    public static func fromLoad(_ l: Double) -> Double {
+        (min(21, WhoopTuning.current.strain(load: l)) * 10).rounded() / 10
     }
 
-    /// Heart-rate reserve under which a minute adds no strain (sitting, standing, pottering about).
-    /// Without it the quiet hours of a day add up to strain nobody felt. The same 25 % starts the calorie model's work (BurnModel.effort).
+    /// The load of one minute at a share of heart-rate reserve: e^(4 × (share − 0.5)), nothing
+    /// under 31 %.
+    public static let loadFloor = 0.31
+    public static func loadPerMinute(share: Double) -> Double {
+        share >= loadFloor ? exp(4 * (share - 0.5)) : 0
+    }
+
+    /// The load needed for a strain (inverse of fromLoad).
+    public static func load(forStrain s: Double) -> Double {
+        WhoopTuning.current.load(forStrain: min(21, max(0, s)))
+    }
+
+    /// Heart-rate reserve under which a minute adds no TRIMP (sitting, standing, pottering about).
+    /// The same 25 % starts the calorie model's work (BurnModel.effort).
     public static let restFloor = 0.25
 
     /// Banister TRIMP for one minute at a share of heart-rate reserve (0 under restFloor).
@@ -208,28 +294,24 @@ public struct StrainScore: Sendable, Equatable {
         return share * a * exp(b * share)
     }
 
-    /// TRIMP needed for a strain (inverse of fromTrimp).
-    public static func trimp(forStrain s: Double) -> Double {
-        WhoopTuning.current.trimp(forStrain: min(21, max(0, s)))
-    }
-
     /// - Parameter zones: the user's zones; nil uses resting HR and the age formula.
     public init(epochs: [Epoch], restingHR: Double, age: Int, female: Bool, zones: HeartZones? = nil) {
         let z = zones ?? HeartZones(restingHR: restingHR, maxHR: HeartZones.ageMax(age: age))
         let hrMax = z.maxHR
         maxHR = hrMax
         self.zones = z
-        var t = 0.0
+        var t = 0.0, l = 0.0
         var mins = [Double](repeating: 0, count: 5)
         for e in epochs {
             guard let hr = e.bpm else { continue }
             let minutes = Epoch.length / 60
             let hrr = max(0, min(1, (hr - restingHR) / max(1, hrMax - restingHR)))
             t += minutes * Self.trimpPerMinute(share: hrr, female: female)
+            l += minutes * Self.loadPerMinute(share: hrr)
             if let i = z.zone(for: hr) { mins[i] += minutes }
         }
-        trimp = t
-        strain = StrainScore.fromTrimp(t)
+        trimp = t; load = l
+        strain = StrainScore.fromLoad(l)
         zoneMinutes = mins
     }
 
@@ -261,17 +343,15 @@ public enum SleepNeed {
                              strainOfDay: ((Date) -> Double?)? = nil, naps: [Nap] = []) -> (strain: Double, debt: Double) {
         let s = strain.map(strainHours) ?? 0
         // Was 1/3 of the last 3 nights' shortfall, capped at 1.5 h. Whoop adds
-        // the full debt (half of last night's shortfall, see SleepDebt).
+        // the full debt (a share of last night's shortfall, see SleepDebt).
         return (s, SleepDebt.hours(nights: recentNights, needHours: base, naps: naps, strainOfDay: strainOfDay))
     }
 }
 
 extension SleepNeed {
     /// Extra sleep for the day's strain, hours.
-    /// Assumption beyond strain 14 (extrapolated): about 47
-    /// min at 15, 1 h 50 at 18.5, 3 h 05 at 21.
     public static func strainHours(_ strain: Double) -> Double {
-        0.967 * exp(0.2486 * min(21, max(0, strain))) / 60
+        12.4 * pow(min(21, max(0, strain)) / 10, 2.68) / 60
     }
 }
 
@@ -282,13 +362,14 @@ public enum RecoveryHistory {
     }
 
     /// With each night's own sleep need (see SleepNeed), as Whoop scores it.
-    public static func scores(nights: [SleepNight], need: (SleepNight) -> Double) -> [(night: SleepNight, score: RecoveryScore)] {
+    /// `naps`: the naps in the days up to a night, for its sleep consistency.
+    public static func scores(nights: [SleepNight], naps: (SleepNight) -> [Nap] = { _ in [] }, need: (SleepNight) -> Double) -> [(night: SleepNight, score: RecoveryScore)] {
         let sorted = nights.sorted { $0.outOfBed < $1.outOfBed }
         var out: [(SleepNight, RecoveryScore)] = []
         for i in sorted.indices {
             let base = Baseline(history: Array(sorted[..<i]))
             if let s = RecoveryScore(night: sorted[i], baseline: base, sleepNeedHours: need(sorted[i]),
-                                     previous: Array(sorted[..<i].suffix(4))) { out.append((sorted[i], s)) }
+                                     previous: Array(sorted[..<i].suffix(8)), naps: naps(sorted[i])) { out.append((sorted[i], s)) }
         }
         return out.map { (night: $0.0, score: $0.1) }
     }

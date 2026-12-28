@@ -68,7 +68,8 @@ public enum WorkoutDetector {
     }
 
     public static func detect(_ epochs: [Epoch], restingHR: Double, age: Int, female: Bool,
-                              minMinutes: Double = 12, zones: HeartZones? = nil) -> [DetectedWorkout] {
+                              minMinutes: Double = 12, zones: HeartZones? = nil,
+                              usualHR: Double? = nil) -> [DetectedWorkout] {
         let hrMax = zones?.maxHR ?? HeartZones.ageMax(age: age)
         let threshold = restingHR + 0.5 * (hrMax - restingHR)
         let e = epochs.sorted { $0.start < $1.start }
@@ -107,7 +108,8 @@ public enum WorkoutDetector {
             let hrs = bout.compactMap(\.bpm)
             guard !hrs.isEmpty else { return nil }
             let steps = bout.reduce(0) { $0 + $1.steps }
-            let s = score(bout)
+            // Strain counts from the usual resting HR (see StrainScore.loadPerMinute).
+            let s = StrainScore(epochs: bout, restingHR: usualHR ?? restingHR, age: age, female: female, zones: zones)
             return DetectedWorkout(start: start, end: end, avgHR: Epoch.averageHR(bout) ?? hrs.reduce(0, +) / Double(hrs.count),
                                    maxHR: bout.compactMap(\.topBPM).max() ?? hrs.max() ?? 0,
                                    strain: s.strain, stepsPerMinute: steps > 0 ? Double(steps) / mins : nil)

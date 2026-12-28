@@ -72,6 +72,15 @@ func isStrength(_ name: String) -> Bool {
     return strengthWords.contains { n.contains($0) }
 }
 
+/// Wateen Age as it stood at the end of one week.
+struct AgeWeek: Identifiable, Sendable {
+    let end: Date
+    let age: WateenAgeResult
+    /// The last 30 days' averages at that point.
+    let recent: HealthspanAverages
+    var id: Date { end }
+}
+
 @MainActor
 final class HealthspanModel: ObservableObject {
     static let shared = HealthspanModel()
@@ -80,6 +89,9 @@ final class HealthspanModel: ObservableObject {
     @Published private(set) var vo2: VO2Estimate?
     @Published private(set) var averages: HealthspanAverages?
     @Published private(set) var days: [HealthspanDay] = []
+    /// This week and the ones before it, newest first: the same sum as `age`, worked out as
+    /// it stood on the last day of each week. Nothing extra is stored.
+    @Published private(set) var weeks: [AgeWeek] = []
     @Published private(set) var loading = false
     private var lastRun: Date?
 
@@ -88,17 +100,46 @@ final class HealthspanModel: ObservableObject {
     /// Days of data so far (for "unlocks in N days").
     var dataDays: Int { averages?.days ?? 0 }
 
+    /// This week and up to eight before it, stopping where there wasn't enough data yet.
+    nonisolated private static func weeks(_ d: [HealthspanDay], now r: (age: WateenAgeResult?, vo2: VO2Estimate?), profile p: HealthspanProfile, refs: [VO2Reference]) -> [AgeWeek] {
+        var weeks: [AgeWeek] = []
+        for back in 0..<9 {
+            let end = Fmt.calendar.date(byAdding: .day, value: -7 * back, to: .now) ?? .now
+            let then = back == 0 ? r : WateenAge.compute(days: d, profile: p, asOf: end, refs: refs.filter { $0.date <= end }, calendar: Fmt.calendar)
+            guard let age = then.age else { break }
+            weeks.append(AgeWeek(end: end, age: age, recent: WateenAge.averages(d, asOf: end, window: 30, profile: p, vo2: then.vo2, calendar: Fmt.calendar)))
+        }
+        return weeks
+    }
+
+    #if DEBUG
+    /// Six months of made-up days, slowly getting worse, for the screenshot check.
+    func showSample() {
+        let today = Fmt.calendar.startOfDay(for: .now)
+        let d = (0..<180).map { back -> HealthspanDay in
+            let worse = 1 - Double(back) / 180, turn = sin(Double(back) * 1.7)
+            return HealthspanDay(day: Fmt.calendar.date(byAdding: .day, value: -back, to: today)!, sleepHours: 7.4 - 1.5 * worse + 0.5 * turn, whoopConsistency: 78 - 18 * worse,
+                                 restingHR: 56 + 6 * worse, steps: 9000 - 4500 * worse + 900 * turn, zoneLowMin: 22 - 14 * worse, zoneHighMin: 3 - 2 * worse, strengthMin: 2)
+        }
+        let p = profile, r = WateenAge.compute(days: d, profile: p, asOf: .now, refs: [], calendar: Fmt.calendar)
+        days = d; age = r.age; vo2 = r.vo2
+        averages = WateenAge.averages(d, asOf: .now, window: 180, profile: p, vo2: r.vo2, calendar: Fmt.calendar)
+        weeks = Self.weeks(d, now: r, profile: p, refs: [])
+        lastRun = .now
+    }
+    #endif
+
     func refresh(force: Bool = false) async {
         if !force, let l = lastRun, Date.now.timeIntervalSince(l) < 600 { return }
         loading = true
         let p = profile, refs = HealthspanSettings.refs
-        let out = await Task.detached(priority: .utility) { () -> ([HealthspanDay], WateenAgeResult?, VO2Estimate?, HealthspanAverages) in
+        let out = await Task.detached(priority: .utility) { () -> ([HealthspanDay], WateenAgeResult?, VO2Estimate?, HealthspanAverages, [AgeWeek]) in
             let d = HealthspanBuilder.build(profile: p)
             let r = WateenAge.compute(days: d, profile: p, asOf: .now, refs: refs, calendar: Fmt.calendar)
             let a = WateenAge.averages(d, asOf: .now, window: 180, profile: p, vo2: r.vo2, calendar: Fmt.calendar)
-            return (d, r.age, r.vo2, a)
+            return (d, r.age, r.vo2, a, Self.weeks(d, now: r, profile: p, refs: refs))
         }.value
-        days = out.0; age = out.1; vo2 = out.2; averages = out.3
+        days = out.0; age = out.1; vo2 = out.2; averages = out.3; weeks = out.4
         // Keep today's estimate so VO₂ max has a trend (demo numbers aren't kept).
         if let v = out.2?.value, !DemoMode.isOn { VO2History.record(v) }
         loading = false; lastRun = .now
@@ -122,9 +163,12 @@ enum HealthspanBuilder {
         }
 
         // 1. Band: nights, daily steps, zones from stored heart rate.
-        let nights = store.nights().filter { $0.outOfBed >= start }
+        let saved = store.nights().sorted { $0.outOfBed < $1.outOfBed }
+        let nights = saved.filter { $0.outOfBed >= start }
         for n in nights {
+            let earlier = Array(saved.filter { $0.outOfBed <= n.inBed }.suffix(8))
             add(HealthspanDay(day: n.outOfBed, sleepHours: n.asleepMinutes / 60, sleepOnset: n.fellAsleep, wake: n.outOfBed,
+                              consistency: SleepConsistency.percent(of: n, previous: earlier, naps: NightNeed.recentNaps(before: n, nights: saved, store: store)),
                               restingHR: n.restingHR))
         }
         for d in store.days() where d.day >= start {

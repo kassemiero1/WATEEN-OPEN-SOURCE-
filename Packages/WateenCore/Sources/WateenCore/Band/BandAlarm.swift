@@ -33,6 +33,8 @@ public struct HapticPattern: Hashable, Sendable {
     public static let notification = HapticPattern(effects: [47, 152], repeats: 0)
     public static let gentle = HapticPattern(effects: [47, 152], repeats: 3)
     public static let strong = HapticPattern(effects: [47, 152], repeats: 7)
+    /// The same buzz with no pauses. Not yet felt on a real band.
+    public static let max = HapticPattern(effects: Array(repeating: 47, count: 8), repeats: 7)
 
     public var isValid: Bool { effects.count <= 8 && effects.allSatisfy { $0 <= 251 } && repeats < 8 }
 

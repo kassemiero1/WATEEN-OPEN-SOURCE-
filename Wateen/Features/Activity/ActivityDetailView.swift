@@ -156,7 +156,7 @@ struct ActivityDetailView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
                     ClaimChip(kind: .estimate)
-                    Text("Strain and calories are estimated from heart rate (Banister TRIMP and heart-rate reserve).")
+                    Text("Strain and calories are estimated from your heart rate.")
                         .font(.w(.caption)).foregroundStyle(.wText3)
                 }
                 .padding(.top, 24)

@@ -27,7 +27,15 @@ final class ArabicAuditTests: XCTestCase {
         ("pairing-3", ["-wateen.ui.screen", "pairing", "-wateen.ui.page", "3"]),
         ("pairing-4", ["-wateen.ui.screen", "pairing", "-wateen.ui.page", "4"]),
         ("today", ["-wateen.ui.screen", "today"]),
-        ("todayWhoop", ["-wateen.ui.screen", "today", "-wateen.ui.pin", "whoop"]),
+        ("todayWhoop", ["-wateen.ui.screen", "today", "-wateen.ui.pin", "whoop", "-ui.newDesign", "NO"]),
+        ("todayBefore", ["-wateen.ui.screen", "today", "-ui.newDesign", "NO"]),
+        // After 8 in the evening: the crescent on black, and "Now" for a bedtime that has passed.
+        ("todayNight", ["-wateen.ui.screen", "today", "-wateen.ui.night", "1", "-alarm.on", "YES"]),
+        ("todayNightBefore", ["-wateen.ui.screen", "today", "-wateen.ui.night", "1", "-ui.newDesign", "NO"]),
+        ("trendConsistency", ["-wateen.ui.screen", "trends", "-wateen.ui.metric", "sleepConsistency"]),
+        ("trendNeeded", ["-wateen.ui.screen", "trends", "-wateen.ui.metric", "hoursNeeded"]),
+        ("trendStress", ["-wateen.ui.screen", "trends", "-wateen.ui.metric", "sleepStress"]),
+        ("trendRestorative", ["-wateen.ui.screen", "trends", "-wateen.ui.metric", "restorative"]),
         // Pull to refresh as WHOOP's: the arrow, the logo drawn by the pull, loading, the banner.
         ("todayPull", ["-wateen.ui.screen", "today", "-wateen.ui.pull", "45"]),
         ("todayPullLogo", ["-wateen.ui.screen", "today", "-wateen.ui.pull", "90"]),
@@ -41,42 +49,61 @@ final class ArabicAuditTests: XCTestCase {
         ("activityDetail", ["-wateen.ui.screen", "activityDetail"]),
         ("today-ramadan-woman", ["-wateen.ui.screen", "today", "-ramadan.mode", "on", "-profile.sex", "woman", "-feature.cycle", "YES"]),
         ("sleep", ["-wateen.ui.screen", "sleep"]),
+        ("sleepBefore", ["-wateen.ui.screen", "sleep", "-ui.newDesign", "NO"]),
         ("strain", ["-wateen.ui.screen", "strain"]),
+        ("strainBefore", ["-wateen.ui.screen", "strain", "-ui.newDesign", "NO"]),
         ("nutrition", ["-wateen.ui.screen", "nutrition"]),
         ("nutrition-logged", ["-wateen.ui.screen", "nutrition", "-wateen.ui.intake", "1"]),
         ("addFood", ["-wateen.ui.screen", "addFood"]),
         ("meal", ["-wateen.ui.screen", "meal"]),
         ("caffeine", ["-wateen.ui.screen", "caffeine"]),
-        ("health", ["-wateen.ui.screen", "health"]),
+        ("health", ["-wateen.ui.screen", "health", "-wateenAge.revealed", "<true/>"]),
         ("band", ["-wateen.ui.screen", "band"]),
         ("alarm", ["-wateen.ui.screen", "alarm"]),
+        ("alarmFull", ["-wateen.ui.screen", "alarm", "-alarm.on", "YES", "-alarm.phoneOn", "YES", "-band.benchmark", "YES"]),
+        ("insightCards", ["-wateen.ui.screen", "insightCards"]),
+        ("sinkScan", ["-wateen.ui.screen", "sinkScan"]),
         ("activity", ["-wateen.ui.screen", "activity"]),
         ("cycleLog", ["-wateen.ui.screen", "cycleLog"]),
         ("breathing", ["-wateen.ui.screen", "breathing"]),
+        ("breathingSink", ["-wateen.ui.screen", "breathing", "-alarm.sinkCode", "6281234567890"]),
         ("replay", ["-wateen.ui.screen", "replay"]),
-        ("lab-trends", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Trends"]),
-        ("lab-patterns", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Patterns"]),
-        ("lab-scores", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Scores"]),
-        ("lab-data", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Data"]),
+        ("lab", ["-wateen.ui.screen", "lab"]),
+        ("labClose", ["-wateen.ui.screen", "labClose"]),
+        ("labRule", ["-wateen.ui.screen", "labRule"]),
+        ("lab-trends", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Trends", "-ui.newDesign", "NO"]),
+        ("lab-patterns", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Patterns", "-ui.newDesign", "NO"]),
+        ("lab-scores", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Scores", "-ui.newDesign", "NO"]),
+        ("lab-data", ["-wateen.ui.screen", "lab", "-wateen.ui.segment", "Data", "-ui.newDesign", "NO"]),
         ("experiment", ["-wateen.ui.screen", "experiment"]),
         ("comparison", ["-wateen.ui.screen", "comparison"]),
         ("screenshotImport", ["-wateen.ui.screen", "screenshotImport"]),
         ("coach", ["-wateen.ui.screen", "coach"]),
         ("coach-week", ["-wateen.ui.screen", "coach", "-wateen.ui.intake", "1", "-ai.connected", "YES"]),
+        ("coachAnswer", ["-wateen.ui.screen", "coach", "-wateen.ui.coachSay", "answer", "-ai.connected", "YES"]),
+        ("coachThinking", ["-wateen.ui.screen", "coach", "-wateen.ui.coachSay", "thinking", "-ai.connected", "YES"]),
+        ("coachBefore", ["-wateen.ui.screen", "coach", "-wateen.ui.intake", "1", "-ai.connected", "YES", "-ui.newDesign", "NO"]),
+        ("coachSheetBefore", ["-wateen.ui.screen", "coachSheet", "-ui.newDesign", "NO"]),
         ("settings", ["-wateen.ui.screen", "settings"]),
         ("ai", ["-wateen.ui.screen", "ai"]),
         ("whoopImport", ["-wateen.ui.screen", "whoopImport"]),
         ("healthImport", ["-wateen.ui.screen", "healthImport"]),
         ("tabs", ["-wateen.ui.screen", "tabs"]),
         ("recovery", ["-wateen.ui.screen", "recovery"]),
+        ("recoveryBefore", ["-wateen.ui.screen", "recovery", "-ui.newDesign", "NO"]),
         ("stress", ["-wateen.ui.screen", "stress"]),
+        ("stressBefore", ["-wateen.ui.screen", "stress", "-ui.newDesign", "NO"]),
         ("stressInfo", ["-wateen.ui.screen", "stressInfo"]),
         ("stressSettings", ["-wateen.ui.screen", "stressSettings"]),
         ("stressTrends", ["-wateen.ui.screen", "stressTrends"]),
+        ("stressTrendsBefore", ["-wateen.ui.screen", "stressTrends", "-ui.newDesign", "NO"]),
         ("intro-sm", ["-wateen.ui.screen", "intro-sm"]),
         ("vitals", ["-wateen.ui.screen", "vitals"]),
+        ("vitalsBefore", ["-wateen.ui.screen", "vitals", "-ui.newDesign", "NO"]),
         ("trends", ["-wateen.ui.screen", "trends"]),
+        ("trendsBefore", ["-wateen.ui.screen", "trends", "-ui.newDesign", "NO"]),
         ("zones", ["-wateen.ui.screen", "zones"]),
+        ("zonesBefore", ["-wateen.ui.screen", "zones", "-ui.newDesign", "NO"]),
         ("strainGuide", ["-wateen.ui.screen", "strainGuide"]),
         ("learn", ["-wateen.ui.screen", "learn"]),
         ("infoSheet", ["-wateen.ui.screen", "infoSheet"]),
@@ -91,7 +118,7 @@ final class ArabicAuditTests: XCTestCase {
         ("breathHold", ["-wateen.ui.screen", "breathLive", "-wateen.ui.breathKind", "energise", "-wateen.ui.breathAt", "60"]),
         ("breathFinish", ["-wateen.ui.screen", "breathLive", "-wateen.ui.breathAt", "3", "-wateen.ui.breathCard", "1"]),
         ("breathSafety", ["-wateen.ui.screen", "breathSafety"]),
-        ("wateenAge", ["-wateen.ui.screen", "wateenAge"]),
+        ("wateenAge", ["-wateen.ui.screen", "wateenAge", "-wateenAge.revealed", "<true/>"]),
         ("sleepSchedule", ["-wateen.ui.screen", "sleepSchedule"]),
         ("streak", ["-wateen.ui.screen", "streak"]),
         ("streakPopup", ["-wateen.ui.screen", "streakPopup"]),
@@ -107,25 +134,53 @@ final class ArabicAuditTests: XCTestCase {
         ("intro-nu", ["-wateen.ui.screen", "intro-nu"]),
         ("intro-ra", ["-wateen.ui.screen", "intro-ra"]),
         ("intro-ix", ["-wateen.ui.screen", "intro-ix"]),
+        ("intro-td", ["-wateen.ui.screen", "intro-td"]),
+        ("intro-rc", ["-wateen.ui.screen", "intro-rc"]),
+        ("intro-sl", ["-wateen.ui.screen", "intro-sl"]),
+        ("intro-vi", ["-wateen.ui.screen", "intro-vi"]),
+        ("intro-tr", ["-wateen.ui.screen", "intro-tr"]),
+        ("intro-he", ["-wateen.ui.screen", "intro-he"]),
+        ("launch-1", ["-wateen.ui.screen", "launch", "-wateen.ui.at", "0.55"]),
+        ("launch-2", ["-wateen.ui.screen", "launch", "-wateen.ui.at", "1.08"]),
+        ("launch-3", ["-wateen.ui.screen", "launch", "-wateen.ui.at", "1.5"]),
+        ("launch-4", ["-wateen.ui.screen", "launch", "-wateen.ui.at", "3"]),
+        ("intro-wa", ["-wateen.ui.screen", "intro-wa"]),
+        ("introOrb", ["-wateen.ui.screen", "intro-wa", "-wateen.ui.introPage", "4"]),
+        ("introLast", ["-wateen.ui.screen", "intro-wa", "-wateen.ui.introPage", "8"]),
+        ("wateenAgeLong", ["-wateen.ui.screen", "wateenAgeLong", "-wateenAge.revealed", "<true/>"]),
+        ("introGallery", ["-wateen.ui.screen", "introGallery"]),
+        ("wateenAgeReveal", ["-wateen.ui.screen", "wateenAge"]),
+        ("ageRevealed", ["-wateen.ui.screen", "ageRevealed"]),
         ("articles", ["-wateen.ui.screen", "articles"]),
-        ("tip-strain", ["-wateen.ui.screen", "strain", "-wateen.ui.tips", "1"]),
         ("bandAlerts", ["-wateen.ui.screen", "bandAlerts"]),
         ("hideMetrics", ["-wateen.ui.screen", "hideMetrics"]),
-        ("strength", ["-wateen.ui.screen", "strength", "-intro2.seen.st", "YES"]),
+        ("strength", ["-wateen.ui.screen", "strength", "-intro3.seen.st", "YES"]),
         ("strengthIntro", ["-wateen.ui.screen", "strengthIntro"]),
         ("strainTarget", ["-wateen.ui.screen", "strainTarget"]),
+        ("widgets", ["-wateen.ui.screen", "widgets"]),
         ("exercisePicker", ["-wateen.ui.screen", "exercisePicker"]),
         ("strengthSession", ["-wateen.ui.screen", "strengthSession"]),
         ("journal", ["-wateen.ui.screen", "journal"]),
+        ("journalStart", ["-wateen.ui.screen", "journalStart"]),
+        ("journalMorning", ["-wateen.ui.screen", "journalMorning", "-journal.picked", "YES"]),
+        ("sleepPlannerAlarm", ["-wateen.ui.screen", "sleepPlanner", "-alarm.on", "YES", "-alarm.mode", "sleepGoal", "-sleep.goal", "peak"]),
         ("memory", ["-wateen.ui.screen", "memory"]),
         ("chatHistory", ["-wateen.ui.screen", "chatHistory"]),
         ("addActivity", ["-wateen.ui.screen", "addActivity"]),
         ("labResults", ["-wateen.ui.screen", "labResults"]),
+        ("labResultsBefore", ["-wateen.ui.screen", "labResults", "-ui.newDesign", "NO"]),
+        ("labsSample", ["-wateen.ui.screen", "labsSample"]),
+        ("biomarkers", ["-wateen.ui.screen", "biomarkers"]),
+        ("biomarkersSample", ["-wateen.ui.screen", "biomarkersSample"]),
+        ("biomarkerNew", ["-wateen.ui.screen", "biomarkerNew"]),
+        ("healthLong", ["-wateen.ui.screen", "healthLong", "-wateenAge.revealed", "<true/>"]),
+        ("healthBefore", ["-wateen.ui.screen", "health", "-wateenAge.revealed", "<true/>", "-ui.newDesign", "NO"]),
         ("hormonalSetup", ["-wateen.ui.screen", "hormonalSetup"]),
         ("activityPicker", ["-wateen.ui.screen", "activityPicker"]),
         ("memorySnapshot", ["-wateen.ui.screen", "memorySnapshot"]),
         ("calibration", ["-wateen.ui.screen", "calibration"]),
-        ("profile", ["-wateen.ui.screen", "profile"]),
+        ("calibrationBefore", ["-wateen.ui.screen", "calibration", "-ui.newDesign", "NO"]),
+        ("profile", ["-wateen.ui.screen", "profile", "-wateenAge.revealed", "<true/>"]),
         ("levels", ["-wateen.ui.screen", "levels"]),
         ("achievements", ["-wateen.ui.screen", "achievements"]),
         ("achievement", ["-wateen.ui.screen", "achievement"]),
@@ -170,13 +225,17 @@ final class ArabicAuditTests: XCTestCase {
         "gearshape", "drop",      // icons of system menu items (VoiceOver reads the item title)
         "PDF", "GPS", "RMSSD", "ln", "i", "WATEEN", "Wateen", "csv", "key", "AIza", "Inc",
         "Nes", "Uth", "USB", "C", "https", "openrouter", "Cloudflare", "Worker", "WATEEN_KEY", "KEY", "workers", "dev", "yourname", "backup", "zip", "ai", "api", "v", "claude", "haiku", "opus", "sonnet", "openai", "gpt", "whoop", "com",
+        // Names: a brand, a training type, a measure, a study and the people behind formulas.
+        "CrossFit", "HIIT", "SDNN", "HUNT", "Harris", "Benedict", "Karvonen", "Keytel",
+        // Blood tests keep their short names, and the lab's own words stay as printed.
+        "A", "AA", "AG", "ALP", "ALT", "AMH", "AST", "Al", "ApoA", "ApoB", "B", "BUN", "Borg", "CK", "CRP", "D", "DHA", "DHEA", "DHT", "DPA", "EPA", "ESR", "FIB", "FSH", "Ferritin", "GGT", "HDL", "HbA", "IGF", "L", "LA", "LAR", "LDH", "LDL", "LH", "MCH", "MCHC", "MCV", "MMA", "MPV", "Non", "OH", "PSA", "PTH", "RBC", "RDW", "S", "SHBG", "T", "TIBC", "TPO", "TSH", "TgAb", "VLDL", "Vitamin", "WBC", "a", "c", "cholesterol", "dL", "eAG", "eGFR", "hs", "mIU", "mL", "mg", "ng",
     ]
 
     static let iconNames: Set<String> = ["lungs", "dumbbell", "drop", "target", "waveform", "gearshape", "scalemass",
-        "brain", "lightbulb", "sparkle", "sparkles", "figure", "stopwatch", "hourglass", "powersleep", "flame", "bolt", "heart", "exclamationmark", "checkmark"]
+        "brain", "lightbulb", "sparkle", "sparkles", "figure", "stopwatch", "hourglass", "powersleep", "flame", "bolt", "heart", "exclamationmark", "checkmark", "checklist"]
 
     /// Text drawn by iOS itself (emoji keyboard, share sheet), not by Wateen.
-    static let systemUI = ["فئة ", "مثلاً صحن كبسة", "Search Emoji", "FREQUENTLY USED", "SMILEYS & PEOPLE", "Reminders", "Save to Files", "Save Password", "Securely store your password", "Vertical scroll bar", "Horizontal scroll bar", "App Explanation", "Allow “Wateen”", "Health Access"]
+    static let systemUI = ["فئة ", "مثلًا طبق كبسة", "Search Emoji", "FREQUENTLY USED", "SMILEYS & PEOPLE", "Reminders", "Save to Files", "Save Password", "Securely store your password", "Vertical scroll bar", "Horizontal scroll bar", "App Explanation", "Allow “Wateen”", "Health Access"]
 
     var outDir: URL {
         let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] ?? NSTemporaryDirectory()
@@ -195,7 +254,13 @@ final class ArabicAuditTests: XCTestCase {
             : ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA", "-app.language", "arabic"]
         let only = ProcessInfo.processInfo.environment["WATEEN_AUDIT_ONLY"].flatMap { $0.isEmpty ? nil : $0 }.map { Set($0.split(separator: ",").map(String.init)) }
 
-        for (name, args) in Self.screens where only?.contains(name) ?? true {
+        // Split over several Macs: every n-th screen.
+        let env = ProcessInfo.processInfo.environment
+        let shards = max(1, Int(env["WATEEN_AUDIT_SHARDS"] ?? "") ?? 1)
+        let shard = Int(env["WATEEN_AUDIT_SHARD"] ?? "") ?? 0
+        let chosen = Self.screens.filter { only?.contains($0.0) ?? true }.enumerated().filter { $0.offset % shards == shard }.map(\.element)
+        XCTAssertFalse(chosen.isEmpty, "No screens to check")
+        for (name, args) in chosen {
             for dark in [false, true] {
                 let app = XCUIApplication()
                 app.launchArguments = langArgs + ["-app.digits", arabicDigits ? "arabic" : "western",
@@ -271,6 +336,8 @@ final class ArabicAuditTests: XCTestCase {
         // Icon and image names: XCUITest still lists decorative images by name even when
         // they're hidden from VoiceOver, so they aren't text a person sees or hears.
         if text.hasSuffix(".csv") { return [] }   // file names
+        // The file Sleep shares, and iOS's name for its icon in the share sheet (exact texts only).
+        if text == "document" || text.range(of: #"^Wateen sleep [0-9]{4}-[0-9]{2}-[0-9]{2}\.txt$"#, options: .regularExpression) != nil { return [] }
         // iOS's own Apple Health permission prompt header, and web addresses (the Claude connector's example URL).
         if text.contains("would like to access and update your Health data") { return [] }
         if text.range(of: #"^https?://\S+$"#, options: .regularExpression) != nil { return [] }
@@ -281,6 +348,8 @@ final class ArabicAuditTests: XCTestCase {
         if ["Turn On All", "Don’t Allow", "Allow", "Weight", "Height", "Steps", "Water", "Protein", "Caffeine", "Carbohydrates",
             "Total Fat", "Dietary Energy", "Active Energy", "Resting Energy", "Exercise Minutes", "Stand Minutes",
             "Flights Climbed", "Walking + Running Distance", "Flame"].contains(text) { return [] }
+        // Names two buttons of WHOOP's own app, which is in English; this exact sentence only.
+        if text == "في تطبيق Whoop افتح App settings ثم Data export، وسيرسلون لك الملف بالبريد الإلكتروني." { return [] }
         // A generated key: one long run of letters and digits.
         if text.count >= 30, text.range(of: #"^[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil { return [] }
         if iconNames.contains(text.lowercased()) || text.hasPrefix("intro-") { return [] }

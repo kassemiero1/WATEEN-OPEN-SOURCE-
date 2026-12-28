@@ -5,10 +5,16 @@ import WateenCore
 /// "What's happening today?", Smart log (type or talk; your own AI fills in the answers),
 /// Behaviors as rows with ✕ and ✓, notes, and a sticky Done.
 struct JournalView: View {
+    /// Opened by itself after waking: it asks about yesterday.
+    var morning = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = JournalStore.shared
     @StateObject private var dictation = Dictation()
     @AppStorage(SettingsKey.sex) private var sex: Sex = .unset
+    @AppStorage(SettingsKey.name) private var name = ""
+    /// The first morning's page was seen.
+    @AppStorage(JournalStore.pickedKey) private var picked = false
+    @State private var moved = false
     @State private var date = Fmt.calendar.startOfDay(for: .now)
     @State private var day = JournalDay(day: .now)
     @State private var quick = ""
@@ -19,7 +25,15 @@ struct JournalView: View {
     @State private var saved = false
     @FocusState private var fieldFocused: Bool
 
-    var body: some View { bodyCore.featureIntro(.jr) }
+    var body: some View {
+        if morning && !picked {
+            JournalStart(close: { dismiss() }) { picked = true }
+        } else if morning {
+            bodyCore
+        } else {
+            bodyCore.featureIntro(.jr)
+        }
+    }
 
     private var habits: [Habit] { store.active.filter { !$0.womenOnly || sex == .woman } }
 
@@ -30,9 +44,15 @@ struct JournalView: View {
                     pager.padding(.top, 6)
                     JournalDayPills(selected: $date, status: status).padding(.top, 22)
 
-                    Text(question).font(.w(30, .semibold)).foregroundStyle(.wText)
+                    let greets = morning && Fmt.calendar.isDateInYesterday(date)
+                    if greets {
+                        let first = name.split(separator: " ").first.map(String.init) ?? ""
+                        Text(first.isEmpty ? tr("Good morning") : tr("Good morning, %@", first))
+                            .font(.w(17, .medium)).foregroundStyle(.wText2).padding(.top, 34)
+                    }
+                    Text(greets ? tr("How was yesterday?") : question).font(.w(30, .semibold)).foregroundStyle(.wText)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 34)
+                        .padding(.top, greets ? 4 : 34)
 
                     smartLog.padding(.top, 26)
 
@@ -51,9 +71,26 @@ struct JournalView: View {
                     }
                     .padding(.top, 14)
 
+                    let left = habits.filter { day.answers[$0.id] == nil }
+                    if !day.answers.isEmpty && !left.isEmpty {
+                        Button {
+                            UISelectionFeedbackGenerator().selectionChanged()
+                            for h in left { day.answers[h.id] = JournalDay.Answer(yes: false) }
+                        } label: {
+                            Text(tr("No to the rest")).homeCaps(13).frame(maxWidth: .infinity, minHeight: 48)
+                                .overlay(Capsule().strokeBorder(Palette.textPrimary.opacity(0.3), lineWidth: 1)).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain).padding(.top, 14)
+                    }
+                    Button { editing = true } label: {
+                        Label(tr("Add or remove habits"), systemImage: "plus").font(.w(15, .semibold)).foregroundStyle(Palette.ai)
+                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.top, 14)
+
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Notes").homeCaps(13, color: Palette.textSecondary).accessibilityAddTraits(.isHeader)
-                        TextField(tr("Anything else about today?"), text: $day.notes, axis: .vertical)
+                        TextField(tr(Fmt.calendar.isDateInToday(date) ? "Anything else about today?" : "Anything else about that day?"), text: $day.notes, axis: .vertical)
                             .lineLimit(3...8)
                             .padding(16)
                             .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -105,8 +142,16 @@ struct JournalView: View {
                 }
             }
             .sheet(isPresented: $editing) { HabitPicker() }
-            .onAppear { day = store.day(date) }
+            .onAppear {
+                if morning && !moved {
+                    moved = true
+                    date = Fmt.calendar.date(byAdding: .day, value: -1, to: Fmt.calendar.startOfDay(for: .now))!
+                }
+                day = store.day(date)
+            }
             .onChange(of: date) { _, d in
+                // Already there when the page opened on it.
+                guard !Fmt.calendar.isDate(day.day, inSameDayAs: d) else { return }
                 keep()
                 day = store.day(d)
             }
@@ -357,6 +402,103 @@ struct BehaviorRow: View {
     }
 }
 
+/// The first morning: habits picked for you, each with its reason, to keep or leave.
+@MainActor
+struct JournalStart: View {
+    let close: () -> Void
+    let done: () -> Void
+    @ObservedObject private var store = JournalStore.shared
+    @AppStorage(SettingsKey.sex) private var sex: Sex = .unset
+    private let picks: [JournalPicks.Pick]
+    /// Habits this person already answers.
+    private let mine: [String]
+    @State private var ticked: [String]
+    @State private var all = false
+
+    // Someone who already keeps a journal sees theirs ticked and the suggestions waiting; a new one starts with the suggestions.
+    init(close: @escaping () -> Void, done: @escaping () -> Void) {
+        self.close = close; self.done = done
+        let store = JournalStore.shared, picks = store.picks, mine = store.started ? store.selected : []
+        self.picks = picks; self.mine = mine
+        _ticked = State(initialValue: mine.isEmpty ? picks.map(\.id) : mine)
+    }
+
+    private var shown: [Habit] {
+        var ids = mine
+        for id in picks.map(\.id) + ticked where !ids.contains(id) { ids.append(id) }
+        return ids.compactMap(store.habit).filter { !$0.womenOnly || sex == .woman }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(tr("Your journal")).homeCaps(12, color: Palette.ai)
+                    Text(tr("Picked for you")).font(.w(32, .semibold)).foregroundStyle(.wText).padding(.top, 8).accessibilityAddTraits(.isHeader)
+                    Text(tr("A few quick questions each morning show what helps your sleep and recovery. We picked these from your age, sex, what you track and the region your phone is set to. Keep what fits."))
+                        .font(.w(15)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                    VStack(spacing: 10) { ForEach(shown) { row($0) } }.padding(.top, 22)
+                    Button { store.selected = ticked; all = true } label: {
+                        Label(tr("See all habits"), systemImage: "plus").font(.w(15, .semibold)).foregroundStyle(Palette.ai)
+                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.top, 10)
+                    Text(tr("You can change this any time with the pencil in your Journal.")).font(.w(13)).foregroundStyle(.wText2)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                }
+                .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 40)
+            }
+            .whoopPage()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: close) { Image(systemName: "xmark").font(.w(17, .semibold)) }.accessibilityLabel(tr("Close"))
+                }
+            }
+            .tint(.wText)
+            .safeAreaInset(edge: .bottom) {
+                Button { store.selected = ticked; done() } label: {
+                    Text(tr("Start with %lld habits", ticked.count)).homeCaps(15, color: .black)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(.white, in: Capsule())
+                        .overlay(Capsule().stroke(Color.black.opacity(0.08)))
+                }
+                .buttonStyle(.plain).disabled(ticked.isEmpty).opacity(ticked.isEmpty ? 0.4 : 1)
+                .padding(.horizontal, 22).padding(.bottom, 6)
+            }
+            .sheet(isPresented: $all, onDismiss: { ticked = store.selected }) { HabitPicker() }
+        }
+    }
+
+    private func row(_ h: Habit) -> some View {
+        let on = ticked.contains(h.id)
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            if on { ticked.removeAll { $0 == h.id } } else { ticked.append(h.id) }
+        } label: {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tr(h.question)).font(.w(16, .medium)).foregroundStyle(on ? Palette.textPrimary : Palette.textSecondary)
+                    Text(tr(picks.first { $0.id == h.id }?.why ?? "You chose this")).font(.w(13)).foregroundStyle(on ? Palette.ai : Palette.textTertiary)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if on {
+                    Image(systemName: "checkmark").font(.w(12, .heavy)).foregroundStyle(.black)
+                        .frame(width: 26, height: 26).background(Palette.recoveryHigh, in: Circle())
+                } else {
+                    Circle().strokeBorder(Palette.textTertiary, lineWidth: 1.6).frame(width: 26, height: 26)
+                }
+            }
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 /// Choose which habits to answer, or add your own.
 struct HabitPicker: View {
     @Environment(\.dismiss) private var dismiss
@@ -375,13 +517,36 @@ struct HabitPicker: View {
                             .disabled(newHabit.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
+                let suggested = store.picks.filter { !store.selected.contains($0.id) }
+                if query.isEmpty && !suggested.isEmpty {
+                    Section {
+                        ForEach(suggested) { p in
+                            if let h = store.habit(p.id) {
+                                Button { store.toggle(h.id) } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(tr(h.title)).foregroundStyle(.wText)
+                                            Text(tr(p.why)).font(.w(.caption)).foregroundStyle(Palette.ai)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "plus").font(.w(16, .semibold)).foregroundStyle(Palette.ai).accessibilityHidden(true)
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(tr("Suggested for you"))
+                    } footer: {
+                        Text(tr("From your age, sex, what you track and the region your phone is set to. Worked out on this phone."))
+                    }
+                }
                 ForEach(Habit.Group.allCases, id: \.self) { g in
                     let items = store.allHabits.filter { $0.group == g && (!$0.womenOnly || sex == .woman) && matches($0) }
                     if !items.isEmpty {
                         Section(tr(g.rawValue)) {
                             ForEach(items) { h in
                                 Button {
-                                    if let i = store.selected.firstIndex(of: h.id) { store.selected.remove(at: i) } else { store.selected.append(h.id) }
+                                    store.toggle(h.id)
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {

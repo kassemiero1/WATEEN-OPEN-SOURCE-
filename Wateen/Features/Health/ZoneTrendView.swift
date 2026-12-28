@@ -47,20 +47,32 @@ struct ZoneTrendView: View {
     /// One day: the stacked minutes (bottom first), or nil with no band data.
     typealias Day = (day: Date, parts: [Double]?)
 
+    /// Inside the Trend view of the new design, which has the period, the dates and the other numbers.
+    struct Part {
+        let period: Period
+        let back: Int
+        let controls: AnyView
+    }
+
     let kind: Kind
-    @State private var period: Period = .week
+    @State var period: Period = .week
+    var part: Part? = nil
     @State private var back = 0
     @State private var days: [Day] = []
     @State private var previous: [Day] = []
     @State private var loading = true
     @State private var adding = false
     @ObservedObject private var insights = BandInsights.shared
+    @AppStorage(NewDesign.key) private var newDesign = true
+
+    private var shown: Period { part?.period ?? period }
+    private var steps: Int { part?.back ?? back }
 
     private var window: (start: Date, end: Date) {
         let cal = Fmt.calendar
         let today = cal.startOfDay(for: .now)
-        let end = cal.date(byAdding: .day, value: -back * period.rawValue, to: today)!
-        return (cal.date(byAdding: .day, value: -(period.rawValue - 1), to: end)!, end)
+        let end = cal.date(byAdding: .day, value: -steps * shown.rawValue, to: today)!
+        return (cal.date(byAdding: .day, value: -(shown.rawValue - 1), to: end)!, end)
     }
 
     private func sum(_ ds: [Day]) -> Double? {
@@ -71,8 +83,83 @@ struct ZoneTrendView: View {
     private var colors: [Color] { kind == .strength ? [Palette.activity] : kind.zones.map { ZoneColor.all[$0] } }
 
     var body: some View {
+        if let part {
+            loaded(newer(part))
+        } else if newDesign {
+            TrendsView(period: period == .week ? .week : .month, zone: kind)
+        } else {
+            loaded(earlier)
+        }
+    }
+
+    /// The new design's cards, without a page of their own.
+    private func newer(_ part: Part) -> some View {
         let total = sum(days)
-        ScrollView {
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                part.controls
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Total").homeCaps(12, color: Palette.textSecondary)
+                    Text(total.map { Fmt.clock(minutes: $0) } ?? "—").font(.wNum(46, .bold)).monospacedDigit()
+                        .foregroundStyle(total == nil ? Palette.textTertiary : Palette.textPrimary)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .accessibilityElement(children: .combine)
+                .padding(.top, 14)
+                Text(summary(total: total)).font(.w(15.5)).foregroundStyle(.wBody)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                MinutesChart(period: shown, days: days, colors: colors, plotH: 230).padding(.top, 26)
+                source.padding(.top, 8)
+            }
+            .newCard()
+            if kind != .strength { breakdown.newCard() }
+            addRow(WCardFill(), corner: 18)
+            if kind == .strength { StrengthInfo() } else { ZoneInfo(zones: insights.zones) }
+            LearnMoreRow(items: ReadMore.of(kind == .strength ? .activities : .zones)).padding(.top, 14)
+        }
+    }
+
+    private var source: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info").font(.w(15, .bold)).foregroundStyle(.wText2).accessibilityHidden(true)
+            Text(kind == .strength
+                 ? tr("Strength time comes from strength workouts Wateen found and ones you added")
+                 : tr("Zone time comes from your band's heart rate across the whole day"))
+                .font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func addRow<S: ShapeStyle>(_ fill: S, corner: CGFloat) -> some View {
+        Button { adding = true } label: {
+            HStack(spacing: 18) {
+                Image(systemName: "plus").font(.w(20, .light)).foregroundStyle(.wText2)
+                Text("Add activity").homeCaps(13.5)
+                Spacer()
+                Image(systemName: "chevron.forward").font(.w(17, .semibold)).foregroundStyle(.wText)
+            }
+            .padding(.horizontal, 18).frame(height: 58)
+            .background(fill, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func loaded<V: View>(_ content: V) -> some View {
+        content
+            .sheet(isPresented: $adding) {
+                AddActivitySheet { m in
+                    var all = ActivityStore.manual
+                    all.append(m)
+                    ActivityStore.manual = all
+                    Task { await load() }
+                }
+            }
+            .task(id: "\(shown.rawValue)-\(steps)-\(insights.updated)") { await load() }
+    }
+
+    private var earlier: some View {
+        let total = sum(days)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 18) {
                     Image(systemName: kind.symbol).font(.w(20)).foregroundStyle(.wText2).frame(width: 30)
@@ -107,30 +194,11 @@ struct ZoneTrendView: View {
 
                 MinutesChart(period: period, days: days, colors: colors).padding(.top, 30)
 
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info").font(.w(15, .bold)).foregroundStyle(.wText2).accessibilityHidden(true)
-                    Text(kind == .strength
-                         ? tr("Strength time comes from strength workouts Wateen found and ones you added")
-                         : tr("Zone time comes from your band's heart rate across the whole day"))
-                        .font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, 8).padding(.horizontal, 4)
+                source.padding(.top, 8).padding(.horizontal, 4)
 
                 if kind != .strength { breakdown.padding(.top, 30).padding(.horizontal, 4) }
 
-                Button { adding = true } label: {
-                    HStack(spacing: 18) {
-                        Image(systemName: "plus").font(.w(20, .light)).foregroundStyle(.wText2)
-                        Text("Add activity").homeCaps(13.5)
-                        Spacer()
-                        Image(systemName: "chevron.forward").font(.w(17, .semibold)).foregroundStyle(.wText)
-                    }
-                    .padding(.horizontal, 18).frame(height: 58)
-                    .background(Palette.textPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 24)
+                addRow(Palette.textPrimary.opacity(0.08), corner: 14).padding(.top, 24)
 
                 LearnMoreRow(items: ReadMore.of(kind == .strength ? .activities : .zones)).padding(.top, 30)
 
@@ -145,15 +213,6 @@ struct ZoneTrendView: View {
         .whoopPage()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { Text("Trend view").homeCaps(14).accessibilityAddTraits(.isHeader) } }
-        .sheet(isPresented: $adding) {
-            AddActivitySheet { m in
-                var all = ActivityStore.manual
-                all.append(m)
-                ActivityStore.manual = all
-                Task { await load() }
-            }
-        }
-        .task(id: "\(period.rawValue)-\(back)-\(insights.updated)") { await load() }
     }
 
     // MARK: Header controls
@@ -201,7 +260,7 @@ struct ZoneTrendView: View {
     // MARK: Data
 
     private func load() async {
-        let n = period.rawValue
+        let n = shown.rawValue
         let w = window
         let cal = Fmt.calendar
         let after = cal.date(byAdding: .day, value: 1, to: w.end)!
@@ -233,8 +292,8 @@ struct ZoneTrendView: View {
 
     private func summary(total: Double?) -> String {
         if loading { return " " }
-        let span = period == .week ? tr("these 7 days") : tr("these 30 days")
-        let before = period == .week ? tr("the 7 days before") : tr("the 30 days before")
+        let span = shown == .week ? tr("these 7 days") : tr("these 30 days")
+        let before = shown == .week ? tr("the 7 days before") : tr("the 30 days before")
         guard let total else { return tr("No band data in these days yet.") }
         let what = tr(kind == .strength ? "Your strength activity time" : kind == .low ? "Your time in HR zones 1-3" : "Your time in HR zones 4-5")
         let now = Fmt.clock(minutes: total)
@@ -253,8 +312,8 @@ struct ZoneTrendView: View {
         let all = max(totals.reduce(0, +), 0.0001)
         return VStack(alignment: .leading, spacing: 14) {
             (Text("HR zones breakdown").foregroundColor(Palette.textPrimary) + Text(verbatim: "  ")
-             + Text(tr(period == .week ? "(Weekly total)" : "(30-day total)")).foregroundColor(Palette.textSecondary))
-                .font(.w(12.5, .bold)).textCase(.uppercase).kerning(0.6)
+             + Text(tr(shown == .week ? "(Weekly total)" : "(30-day total)")).foregroundColor(Palette.textSecondary))
+                .font(.w(12.5, .bold)).textCase(.uppercase).kerning(AppLanguage.isArabic ? 0 : 0.6)
             GeometryReader { g in
                 HStack(spacing: 2) {
                     ForEach(Array(totals.enumerated()), id: \.offset) { i, t in
@@ -284,6 +343,7 @@ private struct MinutesChart: View {
     let period: ZoneTrendView.Period
     let days: [ZoneTrendView.Day]
     let colors: [Color]
+    var plotH: CGFloat = 300
 
     /// A round top, so the ticks read 0:00, 0:07, 0:15, 0:22, 0:30 and the like.
     private var top: Double {
@@ -293,7 +353,7 @@ private struct MinutesChart: View {
 
     var body: some View {
         let hi = top
-        let plotH: CGFloat = 300, axisW: CGFloat = 46
+        let axisW: CGFloat = 46
         GeometryReader { g in
             let w = g.size.width - axisW
             let colW = w / CGFloat(max(1, days.count))

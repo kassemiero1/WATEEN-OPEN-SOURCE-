@@ -48,6 +48,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
+          UIImageName: LaunchMark
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -60,7 +61,7 @@ targets:
         NSSupportsLiveActivities: true
         UIAppFonts: [ElMessiri-Bold.ttf, Figtree-Regular.ttf, Figtree-Medium.ttf, Figtree-SemiBold.ttf, Figtree-Bold.ttf, Figtree-ExtraBold.ttf, Barlow-Regular.ttf, Barlow-Medium.ttf, Barlow-SemiBold.ttf, Barlow-Bold.ttf]
         UIBackgroundModes: [bluetooth-central]
-        NSCameraUsageDescription: Wateen uses the camera to scan food barcodes and take photos of meals for your AI to estimate.
+        NSCameraUsageDescription: Wateen uses the camera to scan barcodes (food, or your sink item to end the alarm) and take photos of meals for your AI to estimate.
         NSPhotoLibraryUsageDescription: Wateen lets you pick a meal photo for your AI to estimate.
         NSBluetoothAlwaysUsageDescription: Wateen connects to your Whoop band over Bluetooth to read your heart rate, sleep and activity.
         NSMicrophoneUsageDescription: Wateen uses the microphone only while you use the mic button, to turn what you say to Coach or your Journal into text.
@@ -82,6 +83,8 @@ targets:
     sources:
       - path: WateenWidget
       - path: Shared
+      - path: Wateen/Resources/Fonts
+        includes: [Barlow-Bold.ttf, Figtree-Bold.ttf, ElMessiri-Bold.ttf]
     dependencies:
       - package: WateenCore
       - sdk: WidgetKit.framework
@@ -97,6 +100,7 @@ targets:
         CFBundleDisplayName: Wateen
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Barlow-Bold.ttf, Figtree-Bold.ttf, ElMessiri-Bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

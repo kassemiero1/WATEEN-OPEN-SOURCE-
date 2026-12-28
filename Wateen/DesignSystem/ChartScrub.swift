@@ -1,10 +1,11 @@
 import SwiftUI
 import Charts
+import UIKit
 
 // WHOOP's way through a chart: press on the chart, then slide
 // a finger along it. A dashed line and a dot follow the finger, the rest of the line dims,
 // and the reading for that moment shows. Let go and it goes back to the latest.
-// A very short hold comes first, so a quick swipe still scrolls the page.
+// A short hold comes first, so a swipe that starts on a chart still scrolls the page.
 
 extension View {
     /// Press, then slide: `x` follows the finger (in this view's space), nil once you let go.
@@ -28,20 +29,54 @@ struct ScrubGesture: ViewModifier {
     @State private var started = 0
 
     func body(content: Content) -> some View {
-        content
-            .contentShape(Rectangle())
-            .gesture(
-                // A very short hold (WHOOP's starts almost on touch); a quick swipe still scrolls.
-                LongPressGesture(minimumDuration: 0.07, maximumDistance: 10)
-                    .sequenced(before: DragGesture(minimumDistance: 0))
-                    .onChanged { v in
-                        guard case .second(true, let drag?) = v else { return }
-                        if x == nil { started += 1 }
-                        x = drag.location.x
-                    }
-                    .onEnded { _ in x = nil }
-            )
-            .sensoryFeedback(.impact(weight: .light), trigger: started)
+        Group {
+            if #available(iOS 18.0, *) {
+                content.contentShape(Rectangle()).gesture(ScrubPress { moved($0) })
+            } else {
+                content.contentShape(Rectangle()).gesture(press)
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: started)
+    }
+
+    private func moved(_ to: CGFloat?) {
+        if x == nil, to != nil { started += 1 }
+        x = to
+    }
+
+    /// Long enough that a finger resting a moment before a swipe still scrolls the page.
+    static let hold = 0.3
+
+    private var press: some Gesture {
+        LongPressGesture(minimumDuration: Self.hold, maximumDistance: 10)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { v in
+                guard case .second(true, let drag?) = v else { return }
+                moved(drag.location.x)
+            }
+            .onEnded { _ in moved(nil) }
+    }
+}
+
+/// The same press as UIKit's own. From iOS 18 SwiftUI's long press followed by a drag keeps the
+/// page from scrolling even for a quick swipe, so a finger landing on a chart couldn't move Home. This one gives up as soon as the finger moves.
+@available(iOS 18.0, *)
+private struct ScrubPress: UIGestureRecognizerRepresentable {
+    let moved: (CGFloat?) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = ScrubGesture.hold
+        g.allowableMovement = 10
+        return g
+    }
+
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        switch g.state {
+        case .began, .changed: moved(context.converter.localLocation.x)
+        case .ended, .cancelled, .failed: moved(nil)
+        default: break
+        }
     }
 }
 

@@ -24,13 +24,14 @@ struct RecoveryWeek {
     var avgResp: Double?
     var avgSleep: Double?
 
-    @MainActor static func load(now: Date = .now) -> RecoveryWeek {
+    /// Call off the main thread: each night's sleep is scored against its own need.
+    static func load(now: Date = .now) -> RecoveryWeek {
         let cal = Fmt.calendar
         let today = cal.startOfDay(for: now)
         var w = RecoveryWeek()
         w.days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
         func pick(_ m: TrendMetric) -> ([Double?], Double?) {
-            let pts = TrendData.series(m, days: 31, now: now)
+            let pts = TrendData.series(m, days: 31, now: now, ownNeed: true)
             let byDay = Dictionary(pts.map { ($0.day, $0.value) }, uniquingKeysWith: { _, b in b })
             let prior = pts.filter { $0.day < today }.map(\.value)
             return (w.days.map { byDay[$0] }, prior.isEmpty ? nil : prior.reduce(0, +) / Double(prior.count))
@@ -41,6 +42,47 @@ struct RecoveryWeek {
         (w.resp, w.avgResp) = pick(.respiratoryRate)
         (w.sleep, w.avgSleep) = pick(.sleepScore)
         return w
+    }
+}
+
+/// A week of one number, drawn in its own card on the earlier pages and one at a time on the new ones.
+struct WeekChart: Identifiable {
+    let title: String
+    /// Its name where there is little room.
+    let short: String
+    let place: TrendPlace
+    let content: AnyView
+    var id: TrendPlace { place }
+
+    init<C: View>(_ title: String, _ short: String, _ place: TrendPlace, @ViewBuilder content: () -> C) {
+        self.title = title; self.short = short; self.place = place; self.content = AnyView(content())
+    }
+    init<C: View>(_ title: String, _ short: String, _ metric: TrendMetric, @ViewBuilder content: () -> C) {
+        self.init(title, short, .trend(metric), content: content)
+    }
+}
+
+extension RecoveryWeek {
+    var charts: [WeekChart] {
+        func line(_ title: String, _ short: String, _ metric: TrendMetric, _ values: [Double?], _ digits: Int = 0) -> WeekChart {
+            WeekChart(title, short, metric) {
+                WeekLines(days: days, series: [(values, RecoveryColors.line)], label: { Fmt.decimal($0, digits) }, above: true)
+            }
+        }
+        var out = [
+            WeekChart("Recovery", "Recovery", .recovery) {
+                WeekBars(days: days, max: 100, values: recovery, label: { Fmt.percent($0) }, tint: { i, v in
+                    i == 6 || v >= 67 ? Palette.recovery(score: Int(v)) : RecoveryColors.neutralBar
+                })
+            },
+            line("Heart rate variability", "HRV", .hrv, hrv),
+            line("Resting heart rate", "Resting HR", .restingHR, rhr),
+        ]
+        if resp.contains(where: { $0 != nil }) { out.append(line("Respiratory rate", "Respiratory rate", .respiratoryRate, resp, 1)) }
+        out.append(WeekChart("Sleep performance", "Sleep", .sleepScore) {
+            WeekBars(days: days, max: 100, values: sleep, label: { Fmt.percent($0) }, tint: { _, _ in Palette.sleep })
+        })
+        return out
     }
 }
 
@@ -57,6 +99,7 @@ struct RecoveryView: View {
     @ObservedObject private var insights = BandInsights.shared
     @ObservedObject private var journal = JournalStore.shared
     @State private var week = RecoveryWeek()
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     private var night: SleepNight? { past.map { $0.night } ?? insights.night }
     private var dayTitle: String {
@@ -66,20 +109,8 @@ struct RecoveryView: View {
     var body: some View {
         let score = past.map { $0.recoveryValue } ?? insights.recovery?.score
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                RecoveryRing(score: score).frame(maxWidth: .infinity).padding(.top, 8)
-                contributors.padding(.top, 30)
-
-                if !behaviors.isEmpty {
-                    BehaviorInsightsCard(chips: behaviors).padding(.top, 24)
-                }
-
-                if week.recovery.contains(where: { $0 != nil }) || week.hrv.contains(where: { $0 != nil }) {
-                    WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
-                    weeklyTrends.padding(.top, 10)
-                }
-
-                if past == nil { moreFromWateen.padding(.top, 34) }
+            Group {
+                if newDesign { AnyView(NewRecovery(insights: insights, past: past, week: week, behaviors: behaviors)) } else { AnyView(earlier(score: score)) }
             }
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
@@ -91,8 +122,40 @@ struct RecoveryView: View {
         }
         .modifier(PageGuideButton(label: "About recovery") { RecoveryGuideView() })
         .pageCoach(.recovery, past: past)
+        .featureIntro(.rc)
         .onAppear { if past == nil { insights.refresh() } }
-        .task(id: insights.updated) { week = RecoveryWeek.load(now: past.map { $0.label.addingTimeInterval(12 * 3600) } ?? .now) }
+        .task(id: insights.updated) {
+            let now = past.map { $0.label.addingTimeInterval(12 * 3600) } ?? .now
+            var w = await Task.detached(priority: .userInitiated) { RecoveryWeek.load(now: now) }.value
+            // Last night as its ring shows it.
+            if past == nil, let n = insights.night, let p = SleepNumbers.percent(insights),
+               let i = w.days.firstIndex(of: Fmt.calendar.startOfDay(for: n.outOfBed)), w.sleep.indices.contains(i) { w.sleep[i] = Double(p) }
+            week = w
+        }
+    }
+
+    /// The page before the new design (Settings > App settings > New design).
+    private func earlier(score: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NavigationLink { TrendsView(metric: .recovery, period: .month) } label: {
+                RecoveryRing(score: score).frame(maxWidth: .infinity).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(tr("Trend view"))
+            .padding(.top, 8)
+            contributors.padding(.top, 30)
+
+            if !behaviors.isEmpty {
+                BehaviorInsightsCard(chips: behaviors).padding(.top, 24)
+            }
+
+            if week.recovery.contains(where: { $0 != nil }) || week.hrv.contains(where: { $0 != nil }) {
+                WSectionTitle(title: "Weekly Trends") { EmptyView() }.padding(.top, 34).padding(.horizontal, 4)
+                weeklyTrends.padding(.top, 10)
+            }
+
+            if past == nil { moreFromWateen.padding(.top, 34) }
+        }
     }
 
     // MARK: Contributors (WHOOP: four rows under the ring with a notch pointing at it)
@@ -100,16 +163,16 @@ struct RecoveryView: View {
     private var contributors: some View {
         let sleep = (past.map { $0.sleepPercent } ?? SleepNumbers.percent(insights)).map(Double.init)
         return VStack(spacing: 0) {
-            row("Heart rate variability", symbol: "waveform.path.ecg", value: night?.rmssd, avg: week.avgHRV,
+            row("Heart rate variability", .hrv, symbol: "waveform.path.ecg", value: night?.rmssd, avg: week.avgHRV,
                 higherIsBetter: true, step: 0.5) { Fmt.decimal($0, 0) }
             Divider().overlay(.wSeparator)
-            row("Resting heart rate", symbol: "heart", value: night?.restingHR, avg: week.avgRHR,
+            row("Resting heart rate", .restingHR, symbol: "heart", value: night?.restingHR, avg: week.avgRHR,
                 higherIsBetter: false, step: 0.5) { Fmt.decimal($0, 0) }
             Divider().overlay(.wSeparator)
-            row("Respiratory rate", symbol: "lungs", value: past.map { $0.respiratoryRate } ?? insights.respiratoryRate, avg: week.avgResp,
+            row("Respiratory rate", .respiratoryRate, symbol: "lungs", value: past.map { $0.respiratoryRate } ?? insights.respiratoryRate, avg: week.avgResp,
                 higherIsBetter: false, step: 0.05) { Fmt.decimal($0, 1) }
             Divider().overlay(.wSeparator)
-            row("Sleep performance", symbol: "moon", value: sleep, avg: week.avgSleep,
+            row("Sleep performance", .sleepScore, symbol: "moon", value: sleep, avg: week.avgSleep,
                 higherIsBetter: true, step: 0.5) { Fmt.percent($0) }
             HStack(spacing: 12) {
                 HStack(spacing: 2) {
@@ -132,9 +195,10 @@ struct RecoveryView: View {
         }
     }
 
-    private func row(_ title: String, symbol: String, value: Double?, avg: Double?, higherIsBetter: Bool, step: Double,
+    /// Opens its Trend View, as in WHOOP.
+    private func row(_ title: String, _ metric: TrendMetric, symbol: String, value: Double?, avg: Double?, higherIsBetter: Bool, step: Double,
                      fmt: @escaping (Double) -> String) -> some View {
-        HStack(spacing: 12) {
+        NavigationLink { TrendsView(metric: metric, period: .month) } label: { HStack(spacing: 12) {
             Image(systemName: symbol).font(.w(16)).foregroundStyle(.wText2).frame(width: 24)
             Text(tr(title)).homeCaps(10.3).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 8)
@@ -146,7 +210,10 @@ struct RecoveryView: View {
             }
         }
         .frame(height: 66)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine) }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Trend view"))
     }
 
     // MARK: Behavior insights (yesterday's Journal answers and strain)
@@ -154,7 +221,7 @@ struct RecoveryView: View {
     /// Habits that can move the next morning's numbers.
     private static let affecting = ["late-meal", "heavy-dinner", "sweets-late", "shisha", "smoking", "caffeine", "screens-bed",
                                     "qiyam", "late-sleep", "late-workout", "sick", "sore", "stressful-day", "work-late",
-                                    "gaming", "travel", "long-drive", "hot-day", "nap", "sauna", "meditation", "outdoors"]
+                                    "gaming", "alcohol", "fajr-sleep", "child-woke", "exams", "travel", "long-drive", "hot-day", "nap", "sauna", "meditation", "outdoors"]
 
     private var behaviors: [String] {
         let cal = Fmt.calendar
@@ -173,31 +240,11 @@ struct RecoveryView: View {
     // MARK: Weekly trends
 
     private var weeklyTrends: some View {
-        VStack(spacing: 16) {
-            trendCard("Recovery", .recovery) {
-                WeekBars(days: week.days, max: 100, values: week.recovery, label: { Fmt.percent($0) }, tint: { i, v in
-                    i == 6 || v >= 67 ? Palette.recovery(score: Int(v)) : RecoveryColors.neutralBar
-                })
-            }
-            trendCard("Heart rate variability", .hrv) {
-                WeekLines(days: week.days, series: [(week.hrv, RecoveryColors.line)], label: { Fmt.decimal($0, 0) }, above: true)
-            }
-            trendCard("Resting heart rate", .restingHR) {
-                WeekLines(days: week.days, series: [(week.rhr, RecoveryColors.line)], label: { Fmt.decimal($0, 0) }, above: true)
-            }
-            if week.resp.contains(where: { $0 != nil }) {
-                trendCard("Respiratory rate", .respiratoryRate) {
-                    WeekLines(days: week.days, series: [(week.resp, RecoveryColors.line)], label: { Fmt.decimal($0, 1) }, above: true)
-                }
-            }
-            trendCard("Sleep performance", .sleepScore) {
-                WeekBars(days: week.days, max: 100, values: week.sleep, label: { Fmt.percent($0) }, tint: { _, _ in Palette.sleep })
-            }
-        }
+        VStack(spacing: 16) { ForEach(week.charts) { c in trendCard(c.title, c.place) { c.content } } }
     }
 
-    private func trendCard<C: View>(_ title: String, _ metric: TrendMetric, @ViewBuilder content: () -> C) -> some View {
-        NavigationLink { TrendsView(metric: metric) } label: {
+    private func trendCard<C: View>(_ title: String, _ place: TrendPlace, @ViewBuilder content: () -> C) -> some View {
+        NavigationLink { place.page() } label: {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text(tr(title)).homeCaps(12)
@@ -216,46 +263,68 @@ struct RecoveryView: View {
     // MARK: Wateen's own cards
 
     @ViewBuilder private var moreFromWateen: some View {
-        let r = insights.recovery
         VStack(alignment: .leading, spacing: 16) {
             WSectionTitle(title: "More from Wateen") { EmptyView() }.padding(.horizontal, 4)
-
-            CalibrationStrip(goal: 3, done: min(insights.baseline.hrvNights, insights.baseline.rhrNights),
-                             text: "Wear the band to sleep for %lld more nights to fully calibrate your recovery.")
-
-            VStack(alignment: .leading, spacing: 14) {
-                Text("What moved it").homeCaps(12)
-                if let r {
-                    ForEach(r.drivers) { d in DriverRow(driver: d) }
-                    if let t = r.tempDelta, abs(t) >= 0.5 {
-                        HStack(alignment: .top, spacing: Spacing.xs) {
-                            Image(systemName: "thermometer.medium").foregroundStyle(Palette.caution).accessibilityHidden(true)
-                            Text(tr("Skin temperature was %@° from your usual. It isn't part of the score, but a rise can come with illness.", Fmt.signed(t)))
-                                .font(.w(.footnote)).foregroundStyle(.wText2)
-                        }
-                    }
-                    Divider().overlay(.wSeparator)
-                    Text(r.isOwnMethod
-                         ? tr("A normal day for you scores about %lld. The bars show how many points each part added or took away.", RecoveryScore.neutral)
-                         : tr("The score shown comes from the method that matched Whoop best in Lab > Scores. The bars show Wateen's own method (%lld), which uses the same inputs.", r.ownScore))
-                        .font(.w(.caption)).foregroundStyle(.wText2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    PendingNote(text: insights.calibrationNightsLeft > 0
-                                ? tr("Learning your baseline: %lld more nights before your first score.", insights.calibrationNightsLeft)
-                                : "Your recovery score needs a few nights with the band to learn your baseline HRV and resting heart rate.")
-                }
-            }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(WCardFill(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-            HStack(spacing: Spacing.xs) {
-                StatTile(value: usualHRV, label: "HRV range")
-                StatTile(value: usualRHR, label: "Resting HR range")
-                StatTile(value: "\(insights.baseline.nights)", label: "Nights used")
-            }
-
+            RecoveryCalibration(insights: insights)
+            MovedCard(insights: insights)
+            UsualTiles(insights: insights)
             StrainRecoveryGuideLink()
+        }
+    }
+}
+
+struct RecoveryCalibration: View {
+    @ObservedObject var insights: BandInsights
+    var body: some View {
+        CalibrationStrip(goal: 3, done: min(insights.baseline.hrvNights, insights.baseline.rhrNights),
+                         text: "Wear the band to sleep for %lld more nights to fully calibrate your recovery.")
+    }
+}
+
+/// What added points to today's score and what took them away.
+struct MovedCard: View {
+    @ObservedObject var insights: BandInsights
+    var corner: CGFloat = 16
+
+    var body: some View {
+        let r = insights.recovery
+        VStack(alignment: .leading, spacing: 14) {
+            Text("What moved it").homeCaps(12)
+            if let r {
+                ForEach(r.drivers) { d in DriverRow(driver: d) }
+                if let t = r.tempDelta, abs(t) >= 0.5 {
+                    HStack(alignment: .top, spacing: Spacing.xs) {
+                        Image(systemName: "thermometer.medium").foregroundStyle(Palette.caution).accessibilityHidden(true)
+                        Text(tr("Skin temperature was %@° from your usual. It isn't part of the score, but a rise can come with illness.", Fmt.signed(t)))
+                            .font(.w(.footnote)).foregroundStyle(.wText2)
+                    }
+                }
+                Divider().overlay(.wSeparator)
+                Text(r.isOwnMethod
+                     ? tr("A normal day for you scores about %lld. The bars show how many points each part added or took away.", r.neutral)
+                     : tr("The score shown comes from the method that matched Whoop best in Lab > Scores. The bars show Wateen's own method (%lld), which uses the same inputs.", r.ownScore))
+                    .font(.w(.caption)).foregroundStyle(.wText2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                PendingNote(text: insights.calibrationNightsLeft > 0
+                            ? tr("Learning your baseline: %lld more nights before your first score.", insights.calibrationNightsLeft)
+                            : "Your recovery score needs a few nights with the band to learn your baseline HRV and resting heart rate.")
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(WCardFill(), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// Your usual ranges, and how many nights they come from.
+struct UsualTiles: View {
+    @ObservedObject var insights: BandInsights
+
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            StatTile(value: usualHRV, label: "HRV range")
+            StatTile(value: usualRHR, label: "Resting HR range")
+            StatTile(value: "\(insights.baseline.nights)", label: "Nights used")
         }
     }
 
@@ -269,18 +338,15 @@ struct RecoveryView: View {
 }
 
 /// WHOOP's big ring in the recovery colour: wordmark, the score with a small %, caps label.
-private struct RecoveryRing: View {
+struct RecoveryRing: View {
     let score: Int?
     var body: some View {
         WDial(progress: score.map { Double($0) / 100 }, color: score.map { Palette.recovery(score: $0) } ?? Palette.track,
               size: 244, lineWidth: 16) {
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    WateenMarkView(size: 15)
-                    Text("وتين").font(.custom("ElMessiri-Bold", size: 15)).foregroundStyle(.wText2)
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .accessibilityHidden(true)
+                WateenNameView(size: 16).foregroundStyle(.wText2)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityHidden(true)
                 DialNumber(value: score.map(String.init), unit: "%", size: 66).padding(.top, 2)
                 Text("Recovery").homeCaps(12.5).padding(.top, 6)
             }
@@ -292,7 +358,7 @@ private struct RecoveryRing: View {
 }
 
 /// "BEHAVIOR INSIGHTS  >": what you logged yesterday that may have moved today's numbers.
-private struct BehaviorInsightsCard: View {
+struct BehaviorInsightsCard: View {
     let chips: [String]
     @State private var journal = false
     var body: some View {

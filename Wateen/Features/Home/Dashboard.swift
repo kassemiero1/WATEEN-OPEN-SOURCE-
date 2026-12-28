@@ -134,15 +134,45 @@ struct DashValue {
 
 @MainActor
 enum DashValues {
+    /// Everything a band row is worked out from. While it is the same, so is the row.
+    private struct Basis: Equatable {
+        let updated: Date?, night: Date?, nights: Int, steps: Int?, kcal: Double?, strain: Double?, recovery: Int?
+        let breathing: Double?, need: Double?, usualNeed: Double, vo2: Double?, day: Date, arabic: Bool, digits: String?
+    }
+    private static var basis: Basis?
+    private static var kept: [DashMetric: DashValue] = [:]
+
+    /// The row's value. Home asks for every row each time it draws; reading the saved days again
+    /// for each was the biggest part of Home's own work while scrolling, so rows
+    /// from the band are kept until something they come from changes.
     static func value(_ m: DashMetric, entries: [IntakeEntry]) -> DashValue {
+        switch m {
+        case .water, .caffeine, .protein, .weight, .avgHR, .strengthTime, .zones13, .zones45, .zonesAll, .stressChart, .strainRecoveryChart:
+            return workOut(m, entries: entries)
+        default: break
+        }
+        let i = BandInsights.shared, d = UserDefaults.standard
+        let now = Basis(updated: i.updated, night: i.night?.outOfBed, nights: i.monthNights.count, steps: i.steps, kcal: i.burn?.totalKcal,
+                        strain: i.strain?.strain, recovery: i.recovery?.score, breathing: i.respiratoryRate, need: i.sleepNeedHours,
+                        usualNeed: d.double(forKey: SettingsKey.sleepNeed), vo2: HealthspanModel.shared.vo2?.value,
+                        day: Fmt.calendar.startOfDay(for: .now), arabic: AppLanguage.isArabic, digits: d.string(forKey: AppDigits.key))
+        if now != basis { basis = now; kept = [:] }
+        if let v = kept[m] { return v }
+        let v = workOut(m, entries: entries)
+        kept[m] = v
+        return v
+    }
+
+    private static func workOut(_ m: DashMetric, entries: [IntakeEntry]) -> DashValue {
         let i = BandInsights.shared
         let n = i.night
         let month = i.monthNights.filter { !$0.lowQuality }
         func avg(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
-        let days = BandStore.shared.days().filter { !Fmt.calendar.isDateInToday($0.day) && $0.day > Date.now.addingTimeInterval(-31 * 86_400) }
+        // Read only by the rows that need them.
+        lazy var days = BandStore.shared.days().filter { !Fmt.calendar.isDateInToday($0.day) && $0.day > Date.now.addingTimeInterval(-31 * 86_400) }
         let hm: (Double) -> String = { Fmt.clock(minutes: $0) }   // WHOOP shows weekly time as 0:46
         let dayStart = Fmt.calendar.startOfDay(for: .now)
-        let today = entries.filter { $0.date >= dayStart }
+        lazy var today = entries.filter { $0.date >= dayStart }
         switch m {
         case .hrv:
             return .compare(n?.rmssd, i.baseline.lnRMSSD.map { exp($0.mean) }, higherIsGood: true, fmt: { "\(Int($0.rounded()))" })
@@ -190,7 +220,7 @@ enum DashValues {
             return .compare(n.map(mins), avg(month.map(mins)), higherIsGood: true, fmt: hm)
         case .sleepConsistency, .sleepPerformance:
             guard let n else { return DashValue() }
-            let s = SleepScore(night: n, previous: Array(month.dropLast().suffix(4)), needHours: SleepNumbers.need(i))
+            let s = SleepScore(night: n, previous: Array(month.dropLast().suffix(8)), needHours: SleepNumbers.need(i), naps: i.nightNaps)
             if m == .sleepConsistency { return DashValue(today: s.regularity.map { "\(Int($0.rounded()))%" }, normal: nil) }
             return DashValue(today: s.score.map { "\($0)%" }, normal: nil)
         case .sleepEfficiency:
@@ -239,6 +269,9 @@ extension DashMetric {
         case .respiratoryRate: .respiratoryRate
         case .sleepEfficiency: .efficiency
         case .sleepPerformance: .sleepScore
+        case .sleepConsistency: .sleepConsistency
+        case .timeInBed: .timeInBed
+        case .restorativeHours: .restorative
         case .skinTemp: .skinTemp
         case .vo2max: .vo2max
         default: nil

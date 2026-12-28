@@ -14,6 +14,10 @@ struct AlarmView: View {
     @AppStorage(SettingsKey.alarmStrength) private var strength: AlarmStrength = .strong
     @AppStorage(SettingsKey.phoneAlarmOn) private var phoneOn = false
     @AppStorage(SettingsKey.breathCheck) private var breathCheck = true
+    @AppStorage(SinkScanSheet.key) private var sinkCode = ""
+    @AppStorage("band.benchmark") private var benchmark = false
+    @AppStorage(BandBuzzer.benchmarkKey) private var benchmarkBuzz = false
+    @State private var pickSink = false
     @State private var phoneTask: Task<Void, Never>?
     @State private var phoneStatus: String?
 
@@ -100,31 +104,55 @@ struct AlarmView: View {
                     .tint(Palette.sleep)
                     Toggle(isOn: $breathCheck) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Breathing check to stop").font(.w(.subheadline, .semibold))
-                            Text(tr("Three slow breaths in Wateen. Until then it rings again every 3 minutes."))
+                            Text(tr("Don't stop until I'm up")).font(.w(.subheadline, .semibold))
+                            Text(tr("Do three slow breaths in Wateen to end it. Until then the band keeps buzzing while it's connected, and the iPhone rings again a minute after each Stop."))
                                 .font(.w(.caption)).foregroundStyle(.wText2)
                         }
                     }
                     .tint(Palette.sleep)
                     .disabled(!phoneOn)
+                    if phoneOn && breathCheck {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tr("Or wash your face")).font(.w(.subheadline, .semibold))
+                                Text(tr(sinkCode.isEmpty ? "Pick something with a barcode by your sink. Scanning it also ends the alarm."
+                                        : "Scanning your sink item also ends the alarm."))
+                                    .font(.w(.caption)).foregroundStyle(.wText2)
+                            }
+                            Spacer()
+                            Button(tr(sinkCode.isEmpty ? "Set up" : "Remove")) {
+                                if sinkCode.isEmpty { pickSink = true } else { sinkCode = "" }
+                            }
+                            .font(.w(.footnote, .semibold))
+                        }
+                    }
+                    Text(tr("The iPhone alarm follows the ringtone volume, and the check's sound follows the media volume. Turn both up before bed."))
+                        .font(.w(.caption)).foregroundStyle(.wText3)
                     if let phoneStatus {
                         Text(tr(phoneStatus)).font(.w(.footnote)).foregroundStyle(.wText2)
                     }
                     Button("Try the breathing check") {
+                        WakeLoop.shared.practice = true
                         UserDefaults.standard.set(true, forKey: SettingsKey.pendingBreathCheck)
                     }
                     .font(.w(.footnote, .semibold))
                 }
             }
 
+            if benchmark && isOn {
+                PendingNote(text: tr(benchmarkBuzz
+                    ? "Benchmark mode is on, so the band can't hold this alarm itself. Wateen buzzes it at wake-up time instead, if the band is connected to this iPhone."
+                    : "Benchmark mode is on, so Wateen won't buzz the band. Turn on \"Buzz during benchmark mode\" in Band alerts."))
+            }
             PendingNote(text: "The band holds the alarm itself, so it goes off even if your phone is in another room. It needs the band paired, which comes with the Bluetooth layer.")
         }
+        .sheet(isPresented: $pickSink) { SinkScanSheet(expected: nil) { sinkCode = $0 } }
         .onChange(of: isOn) { arm(); SleepPlanner.syncReminder() }
         .onChange(of: minutesOfDay) { arm(); armPhone(); SleepPlanner.syncReminder() }
         .onChange(of: dayMask) { arm(); armPhone(); SleepPlanner.syncReminder() }
         .onChange(of: strength) { arm() }
-        .onChange(of: phoneOn) { armPhone() }
-        .onChange(of: breathCheck) { armPhone() }
+        .onChange(of: phoneOn) { arm(); armPhone() }
+        .onChange(of: breathCheck) { arm(); armPhone() }
     }
 
     /// Weekdays starting from the locale's first day.
@@ -202,6 +230,14 @@ enum AlarmMode: String, CaseIterable, Identifiable {
         case .green: "Wakes you once your recovery is in the green, up to 30 minutes early, or at your wake-by time."
         }
     }
+    /// One line for the mode's card.
+    var short: String {
+        switch self {
+        case .exact: "Wake up at a set time."
+        case .sleepGoal: "Wake up once you've reached your sleep goal."
+        case .green: "Wake up once your Recovery is green."
+        }
+    }
     /// Smart modes need a few nights of your own data first.
     var nightsNeeded: Int { self == .exact ? 0 : 2 }
 }
@@ -222,7 +258,7 @@ enum BandAlarmSync {
         guard mode != .exact, BandStore.shared.nights().count >= mode.nightsNeeded else { return base }
         let windowStart = base.addingTimeInterval(-30 * 60)
         guard now >= windowStart.addingTimeInterval(-3 * 3600) else { return base }
-        let need = SleepGoal.targetHours(need: UserDefaults.standard.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8)
+        let need = SleepPlanner.targetHours(now: now)
         // Sleep goal: in bed time tonight + need, clamped to the window.
         let ins = BandInsights.shared
         guard let tonight = ins.tonightSoFar(now: now) else { return base }
@@ -240,7 +276,6 @@ enum BandAlarmSync {
         let d = UserDefaults.standard
         let minutes = d.object(forKey: SettingsKey.alarmMinutes) as? Int ?? 7 * 60
         let mask = d.integer(forKey: SettingsKey.alarmDays)
-        let strength = AlarmStrength(rawValue: d.string(forKey: SettingsKey.alarmStrength) ?? "") ?? .strong
         do {
             guard d.bool(forKey: SettingsKey.alarmOn) else {
                 try await band.send(.disableAlarm(id: 1))
@@ -250,8 +285,15 @@ enum BandAlarmSync {
             let alarm = WakeAlarm(hour: byMinutes / 60, minute: byMinutes % 60,
                                   weekdays: Set((1...7).filter { mask & (1 << $0) != 0 }))
             guard let next = alarm.nextOccurrence(after: now) else { return "No upcoming time." }
-            // 60-second buzz, then the band stops on its own.
-            try await band.send(.setAlarm(BandAlarmRecord(id: 1, fireAt: smartFire(base: next, now: now), pattern: strength.pattern, duration: 60)))
+            // Buzzes for a minute, or the band's longest (two) when it should keep going; then it stops on its own.
+            var record = BandAlarmRecord(id: 1, fireAt: smartFire(base: next, now: now), pattern: AlarmStrength.current.pattern,
+                                         duration: PhoneAlarm.checkApplies ? 120 : 60)
+            do {
+                try await band.send(.setAlarm(record))
+            } catch BandError.rejected(_) where record.pattern == .max {
+                record.pattern = .strong
+                try await band.send(.setAlarm(record))
+            }
             return "Saved on the band."
         } catch {
             return message(for: error)

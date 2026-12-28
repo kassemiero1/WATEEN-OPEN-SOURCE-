@@ -7,14 +7,14 @@ body:
       value: "**Please don't post health data**, backups, exports, serial numbers or keys. Demo mode screenshots are fine."
   - type: textarea
     id: what
-    attributes: { label: What happened, and what did you expect? }
+    attributes: { label: "What happened, and what did you expect?" }
     validations: { required: true }
   - type: textarea
     id: steps
     attributes: { label: Steps to see it }
   - type: input
     id: setup
-    attributes: { label: iPhone, iOS version and commit, placeholder: "iPhone 15, iOS 18.2, abc1234" }
+    attributes: { label: "Phone, system version and commit", placeholder: "iPhone 15, iOS 18.2, abc1234, or Galaxy S21, Android 14" }
   - type: dropdown
     id: language
     attributes: { label: App language, options: [English, Arabic, Both] }

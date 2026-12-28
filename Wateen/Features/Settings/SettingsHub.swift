@@ -49,10 +49,13 @@ struct SettingsView: View {
 
 struct AppSettingsView: View {
     @AppStorage(SettingsKey.aiConnected) private var aiConnected = false
+    @AppStorage(NewDesign.key) private var newDesign = true
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                WToggleRow(title: "New design", isOn: $newDesign, note: "Most of the main pages have it now. Turn it off to go back to the earlier look. Your data stays the same.")
+                    .tint(Palette.recoveryHigh).padding(.bottom, 14)
                 SettingsRow(title: "Activity settings", detail: "Heart rate zones", symbol: "figure.run") { HeartZonesView() }
                 SettingsRow(title: "AI settings", detail: aiConnected ? AIStore.provider.title : "Not connected", symbol: "sparkles") { AISettingsView() }
                 SettingsRow(title: "Data export", symbol: "square.and.arrow.up") { DataExportView() }
@@ -81,6 +84,7 @@ struct AppSettingsView: View {
 /// WHOOP-136: Journal on or off, then Customize journal.
 struct JournalSettingsView: View {
     @AppStorage(TodaySection.journalKey) private var hidden = false
+    @AppStorage(JournalStore.morningKey) private var morning = true
     @State private var editing = false
 
     var body: some View {
@@ -90,6 +94,9 @@ struct JournalSettingsView: View {
                     .tint(Palette.recoveryHigh)
                 Text("Track how your habits and choices affect your sleep, recovery and stress. Off hides My Journal from Today; your answers stay.")
                     .font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
+                if !hidden {
+                    WToggleRow(title: "Open in the morning", isOn: $morning, note: "Asks about yesterday the first time you open Wateen after you wake up.").padding(.top, 8)
+                }
                 darkPill("Customize journal") { editing = true }.padding(.top, 12)
             }
             .padding(20)
@@ -123,24 +130,24 @@ struct PrivacySettingsView: View {
     }
 }
 
-/// Support > Tutorials: replay page tips and read the guides.
+/// Support > Tutorials: replay the introductions and read the guides.
 struct TutorialsView: View {
-    @State private var tipsReset = false
+    @State private var introsReset = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Button { CoachPage.resetTips(); tipsReset = true } label: {
+                Button { IntroSet.showAgain(); introsReset = true } label: {
                     HStack(spacing: 14) {
                         Image(systemName: "lightbulb").font(.w(20)).foregroundStyle(.wText2).frame(width: 28).accessibilityHidden(true)
-                        Text(tr(tipsReset ? "Page tips will show again" : "Show page tips again")).homeCaps(13.5)
+                        Text(tr(introsReset ? "Introductions will show again" : "Show introductions again")).homeCaps(13.5)
                         Spacer()
                     }
                     .padding(.horizontal, 18).frame(minHeight: 56)
                     .background(WCardFill(), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(tipsReset)
+                .disabled(introsReset)
                 LearnSection()
             }
             .padding(20)

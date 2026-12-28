@@ -100,10 +100,19 @@ extension SettingsKey {
 
 /// How hard the band buzzes for the wake alarm.
 enum AlarmStrength: String, CaseIterable, Identifiable {
-    case gentle, strong
+    case gentle, strong, max
     var id: Self { self }
     var title: String { rawValue.capitalized }
-    var pattern: HapticPattern { self == .gentle ? .gentle : .strong }
+    var pattern: HapticPattern {
+        switch self {
+        case .gentle: .gentle
+        case .strong: .strong
+        case .max: .max
+        }
+    }
+    static var current: AlarmStrength {
+        AlarmStrength(rawValue: UserDefaults.standard.string(forKey: SettingsKey.alarmStrength) ?? "") ?? .strong
+    }
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

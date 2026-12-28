@@ -421,6 +421,7 @@ struct MemorySnapshotView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 40)
         }
         .whoopPage()

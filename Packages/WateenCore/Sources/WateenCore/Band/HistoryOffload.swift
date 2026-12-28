@@ -27,6 +27,8 @@ public struct HistoryOffload: Sendable {
     private var awaitingSave: [UInt8]?
     public private(set) var totalRecords = 0
     public private(set) var unknownLayouts = 0
+    /// Seconds that carried the possible blood oxygen byte.
+    public private(set) var oxygenSamples = 0
     public private(set) var lastFrameAt: Date?
 
     public init() {}
@@ -36,7 +38,7 @@ public struct HistoryOffload: Sendable {
         if p.kind == .history {
             raw.append(p.raw)
             if let r = HistoryDecoder.record(p) {
-                if seen.insert(r.time.timeIntervalSince1970).inserted { records.append(r) }
+                if seen.insert(r.time.timeIntervalSince1970).inserted { records.append(r); if r.oxygen != nil { oxygenSamples += 1 } }
             } else { unknownLayouts += 1 }
             return nil
         }

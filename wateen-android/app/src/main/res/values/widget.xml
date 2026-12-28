@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_fuel">Today\'s fuel · طعام وماء اليوم</string>
+    <string name="widget_fuel_about">Calories left, water and caffeine still active.</string>
+    <string name="widget_body">Today\'s Overview · ملخص اليوم</string>
+    <string name="widget_body_about">Your Recovery, Strain and band battery.</string>
+    <string name="widget_sleep">Today\'s Sleep · نوم اليوم</string>
+    <string name="widget_sleep_about">Your Sleep score and band battery.</string>
+    <string name="widget_recovery">Today\'s Recovery · تعافي اليوم</string>
+    <string name="widget_recovery_about">Your Recovery and band battery.</string>
+    <string name="widget_strain">Today\'s Strain · إجهاد اليوم</string>
+    <string name="widget_strain_about">Your Strain, its target and band battery.</string>
+    <string name="widget_rings">Your Three Rings · الحلقات الثلاث</string>
+    <string name="widget_rings_about">Sleep, Recovery and Strain together.</string>
+    <string name="widget_age">Wateen Age · عمر وتين</string>
+    <string name="widget_age_about">Your current Wateen Age.</string>
+</resources>

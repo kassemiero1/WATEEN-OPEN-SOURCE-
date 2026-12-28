@@ -14,6 +14,8 @@ public struct HealthspanDay: Codable, Hashable, Sendable {
     public var wake: Date?
     /// Whoop's own consistency % for that night, when imported (0-100).
     public var whoopConsistency: Double?
+    /// Wateen's own (SleepConsistency), for the nights WHOOP gave none.
+    public var consistency: Double?
     /// Lowest sleeping heart rate (bpm).
     public var restingHR: Double?
     public var steps: Double?
@@ -26,10 +28,10 @@ public struct HealthspanDay: Codable, Hashable, Sendable {
     public var maxHR: Double?
 
     public init(day: Date, sleepHours: Double? = nil, sleepOnset: Date? = nil, wake: Date? = nil,
-                whoopConsistency: Double? = nil, restingHR: Double? = nil, steps: Double? = nil,
+                whoopConsistency: Double? = nil, consistency: Double? = nil, restingHR: Double? = nil, steps: Double? = nil,
                 zoneLowMin: Double? = nil, zoneHighMin: Double? = nil, strengthMin: Double? = nil, maxHR: Double? = nil) {
         self.day = day; self.sleepHours = sleepHours; self.sleepOnset = sleepOnset; self.wake = wake
-        self.whoopConsistency = whoopConsistency; self.restingHR = restingHR; self.steps = steps
+        self.whoopConsistency = whoopConsistency; self.consistency = consistency; self.restingHR = restingHR; self.steps = steps
         self.zoneLowMin = zoneLowMin; self.zoneHighMin = zoneHighMin; self.strengthMin = strengthMin; self.maxHR = maxHR
     }
 
@@ -39,6 +41,7 @@ public struct HealthspanDay: Codable, Hashable, Sendable {
         m.sleepHours = sleepHours ?? o.sleepHours
         if sleepOnset == nil || wake == nil { m.sleepOnset = o.sleepOnset; m.wake = o.wake }
         m.whoopConsistency = whoopConsistency ?? o.whoopConsistency
+        m.consistency = consistency ?? o.consistency
         m.restingHR = restingHR ?? o.restingHR
         m.steps = steps ?? o.steps
         m.zoneLowMin = zoneLowMin ?? o.zoneLowMin

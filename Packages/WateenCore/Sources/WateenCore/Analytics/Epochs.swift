@@ -46,9 +46,17 @@ public struct Epoch: Hashable, Sendable, Codable {
     public static func build(from records: [BandRecord]) -> [Epoch] {
         let sorted = records.sorted { $0.time < $1.time }
         let stepsIn = stepIncrements(sorted)
-        let groups = Dictionary(grouping: sorted, by: { bucket($0.time) })
-        return groups.keys.sorted().map { start in
-            let g = groups[start]!
+        // In order, so each 30 seconds is one run of records.
+        var groups: [(start: Date, records: ArraySlice<BandRecord>)] = []
+        var from = 0
+        while from < sorted.count {
+            let start = bucket(sorted[from].time)
+            var to = from + 1
+            while to < sorted.count, bucket(sorted[to].time) == start { to += 1 }
+            groups.append((start, sorted[from..<to]))
+            from = to
+        }
+        return groups.map { start, g in
             let hrs = g.compactMap(\.bpm).map(Double.init)
             let acc = g.compactMap(\.accel)
             let temps = g.compactMap(\.skinTemp)

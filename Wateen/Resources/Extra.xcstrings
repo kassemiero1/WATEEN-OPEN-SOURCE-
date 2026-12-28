@@ -17,7 +17,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هزة وحدة"
+            "value": "اهتزازة واحدة"
           }
         }
       }
@@ -27,7 +27,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هزتين"
+            "value": "اهتزازتان"
           }
         }
       }
@@ -37,7 +37,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ثلاث هزات"
+            "value": "ثلاث اهتزازات"
           }
         }
       }
@@ -47,7 +47,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هزة طويلة"
+            "value": "اهتزازة طويلة"
           }
         }
       }
@@ -67,7 +67,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "توتر عالي"
+            "value": "توتر عالٍ"
           }
         }
       }
@@ -77,7 +77,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وصلت هدف المجهود"
+            "value": "وصلت إلى هدف الإجهاد"
           }
         }
       }
@@ -107,7 +107,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "قبل النوم بـ30 دقيقة، حسب هدف نومك ووقت صحيانك."
+            "value": "قبل النوم بـ30 دقيقة، حسب هدف نومك ووقت استيقاظك."
           }
         }
       }
@@ -117,7 +117,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إذا بقي توترك عالي 10 دقايق وأنت جالس. مرة وحدة كل ساعتين بالأكثر."
+            "value": "إذا بقي توترك عاليًا 10 دقائق وأنت جالس. مرة واحدة كل ساعتين كحد أقصى."
           }
         }
       }
@@ -127,7 +127,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مرة باليوم، لما يوصل مجهودك اليوم للهدف."
+            "value": "مرة في اليوم، عندما يصل إجهاد اليوم إلى هدفك."
           }
         }
       }
@@ -137,7 +137,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لما يلقى وتين تمرين في نبضك."
+            "value": "عندما يكتشف وتين تمرينًا في نبضك."
           }
         }
       }
@@ -147,7 +147,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لما تنزل بطارية السوار لـ20%. وما يتكرر إلا بعد ما تشحنه."
+            "value": "عندما تنخفض بطارية السوار إلى 20%. ولا يتكرر إلا بعد شحنه."
           }
         }
       }
@@ -157,7 +157,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "سوارك يهتز لتنبيهات وتين. كل تنبيه له هزته الخاصة، فتعرفه بدون ما تشوف الجوال."
+            "value": "يهتز سوارك لتنبيهات وتين. لكل تنبيه اهتزازته الخاصة، لتعرفه دون النظر إلى الجوال."
           }
         }
       }
@@ -167,7 +167,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هادي وقت نومك: ما يهتز شي بين وقت النوم ووقت الصحيان. لازم وتين يكون متصل بالسوار، فخله شغال بالخلفية."
+            "value": "هادئ أثناء نومك: لا يهتز شيء بين وقت النوم ووقت الاستيقاظ. يجب أن يكون وتين متصلًا بالسوار، لذلك أبقِه يعمل في الخلفية."
           }
         }
       }
@@ -187,7 +187,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الهزات في وضع المقارنة"
+            "value": "الاهتزاز في وضع المقارنة"
           }
         }
       }
@@ -197,7 +197,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وضع المقارنة يمنع وتين من إرسال أي أمر للسوار. هذا الخيار يسمح بالهزات بس، ولا شي غيرها. بيانات الليل وتطبيق Whoop ما يتأثرون."
+            "value": "يمنع وضع المقارنة وتين من إرسال أي أمر إلى السوار. هذا الخيار يسمح بالاهتزاز فقط، ولا شيء غيره. ولا تتأثر بيانات الليل ولا تطبيق Whoop."
           }
         }
       }
@@ -217,7 +217,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "جرّب نمط"
+            "value": "جرّب نمطًا"
           }
         }
       }
@@ -227,7 +227,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "آخر الهزات"
+            "value": "آخر الاهتزازات"
           }
         }
       }
@@ -287,7 +287,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "علّم وتين على نقرتين سوارك. بعدها النقر مرتين يوقف الهزة ومنبه الآيفون إذا كان يرن."
+            "value": "علّم وتين نقرة سوارك المزدوجة. بعدها يوقف النقر مرتين الاهتزاز ومنبّه الآيفون إذا كان يرن."
           }
         }
       }
@@ -297,7 +297,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم التعلم. النقر مرتين يوقف الهزة ومنبه الآيفون إذا كان يرن."
+            "value": "تم التعلم. النقر مرتين يوقف الاهتزاز ومنبّه الآيفون إذا كان يرن."
           }
         }
       }
@@ -307,7 +307,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "السوار يهتز. خلك ثابت ولا تنقر."
+            "value": "السوار يهتز. ابقَ ثابتًا ولا تنقر."
           }
         }
       }
@@ -317,7 +317,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الحين انقر على السوار نقرتين، 3 مرات."
+            "value": "الآن انقر على السوار نقرتين، 3 مرات."
           }
         }
       }
@@ -367,7 +367,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وش أرسل السوار"
+            "value": "ماذا أرسل السوار"
           }
         }
       }
@@ -377,7 +377,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أرقام التأثير (من 0 إلى 251، لين 8 أرقام). وتين يرسل إيقاف بعد 5 ثواني."
+            "value": "أرقام التأثير (من 0 إلى 251، حتى 8 أرقام). يرسل وتين أمر إيقاف بعد 5 ثوانٍ."
           }
         }
       }
@@ -397,7 +397,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "شغّل"
+            "value": "تشغيل"
           }
         }
       }
@@ -427,7 +427,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هالأرقام غير صالحة."
+            "value": "هذه الأرقام غير صالحة."
           }
         }
       }
@@ -437,7 +437,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم الإرسال للسوار."
+            "value": "تم الإرسال إلى السوار."
           }
         }
       }
@@ -447,7 +447,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وضع المقارنة شغّال، فوتين ما يرسل شي للسوار. شغّل \"الهزات في وضع المقارنة\" تحت."
+            "value": "وضع المقارنة مفعّل، لذلك لا يرسل وتين شيئًا إلى السوار. شغّل \"الاهتزاز في وضع المقارنة\" أدناه."
           }
         }
       }
@@ -457,7 +457,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم التعلم. الحين النقر مرتين يوقف هزة السوار ومنبه الآيفون إذا كان يرن (الحدث %@)."
+            "value": "تم التعلم. الآن النقر مرتين يوقف اهتزاز السوار ومنبّه الآيفون إذا كان يرن (الحدث %@)."
           }
         }
       }
@@ -467,7 +467,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "السوار ما أرسل شي وأنت تنقر. يمكن ما يبلّغ عن النقر إلا وقت منبهه. جرّب مرة ثانية بعد تجربة منبه السوار، أو استخدم زر الإيقاف."
+            "value": "لم يرسل السوار شيئًا أثناء النقر. ربما لا يبلّغ عن النقر إلا وقت منبّهه. حاول مرة أخرى بعد تجربة منبّه السوار، أو استخدم زر الإيقاف."
           }
         }
       }
@@ -477,7 +477,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ما ظهر أي حدث وقت النقر بس، فما انحفظ شي. جرّب مرة ثانية وانقر بقوة 3 مرات."
+            "value": "لم يظهر أي حدث أثناء النقر وحده، لذلك لم يُحفظ شيء. حاول مرة أخرى وانقر بقوة 3 مرات."
           }
         }
       }
@@ -488,6 +488,4676 @@
           "stringUnit": {
             "state": "translated",
             "value": "الجسم: النبض وتقلّب النبض"
+          }
+        }
+      }
+    },
+    "Height and weight": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الطول والوزن"
+          }
+        }
+      }
+    },
+    "Filled in on the next page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نملؤها لك في الصفحة التالية"
+          }
+        }
+      }
+    },
+    "From Health": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من Health"
+          }
+        }
+      }
+    },
+    "To Health": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلى Health"
+          }
+        }
+      }
+    },
+    "Water and caffeine": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الماء والكافيين"
+          }
+        }
+      }
+    },
+    "As you log them": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فور تسجيلها"
+          }
+        }
+      }
+    },
+    "Calories and macros": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السعرات والبروتين والكربوهيدرات والدهون"
+          }
+        }
+      }
+    },
+    "cm": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سم"
+          }
+        }
+      }
+    },
+    "Nights": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الليالي"
+          }
+        }
+      }
+    },
+    "Your band is set up.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سوارك جاهز."
+          }
+        }
+      }
+    },
+    "Sitting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جالس"
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المزوّد"
+          }
+        }
+      }
+    },
+    "Max": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقصى"
+          }
+        }
+      }
+    },
+    "Don't stop until I'm up": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يتوقف حتى أستيقظ"
+          }
+        }
+      }
+    },
+    "Do three slow breaths in Wateen to end it. Until then the band keeps buzzing while it's connected, and the iPhone rings again a minute after each Stop.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خذ ثلاثة أنفاس بطيئة في وتين لإنهائه. حتى تفعل ذلك يستمر السوار في الاهتزاز ما دام متصلًا، ويعود الآيفون إلى الرنين بعد دقيقة من كل إيقاف."
+          }
+        }
+      }
+    },
+    "Or wash your face": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أو اغسل وجهك"
+          }
+        }
+      }
+    },
+    "Pick something with a barcode by your sink. Scanning it also ends the alarm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر شيئًا عليه باركود بالقرب من المغسلة. مسحه ينهي المنبّه أيضًا."
+          }
+        }
+      }
+    },
+    "Scanning your sink item also ends the alarm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح الشيء الموجود عند المغسلة ينهي المنبّه أيضًا."
+          }
+        }
+      }
+    },
+    "Set up": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعداد"
+          }
+        }
+      }
+    },
+    "The iPhone alarm follows the ringtone volume, and the check's sound follows the media volume. Turn both up before bed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتبع منبّه الآيفون مستوى صوت الرنين، ويتبع صوت الاختبار مستوى صوت الوسائط. ارفع الاثنين قبل النوم."
+          }
+        }
+      }
+    },
+    "Benchmark mode is on, so the band can't hold this alarm itself. Wateen buzzes it at wake-up time instead, if the band is connected to this iPhone.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضع المقارنة مفعّل، لذلك لا يستطيع السوار حفظ المنبّه بنفسه. يجعله وتين يهتز وقت الاستيقاظ إذا كان متصلًا بهذا الآيفون."
+          }
+        }
+      }
+    },
+    "Benchmark mode is on, so Wateen won't buzz the band. Turn on \"Buzz during benchmark mode\" in Band alerts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضع المقارنة مفعّل، لذلك لن يجعل وتين السوار يهتز. شغّل \"الاهتزاز في وضع المقارنة\" من تنبيهات السوار."
+          }
+        }
+      }
+    },
+    "The camera isn't available. Allow it for Wateen in iPhone Settings, or do the breathing instead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكاميرا غير متاحة. اسمح لوتين باستخدامها من إعدادات الآيفون، أو نفّذ تمرين التنفّس بدلًا منها."
+          }
+        }
+      }
+    },
+    "That's a different barcode. Scan the one you picked.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا باركود مختلف. امسح الباركود الذي اخترته."
+          }
+        }
+      }
+    },
+    "Scan the barcode on something you keep by the sink, like your toothpaste or face wash. Leave it there.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امسح الباركود على شيء تُبقيه عند المغسلة، مثل معجون الأسنان أو غسول الوجه. واتركه في مكانه."
+          }
+        }
+      }
+    },
+    "Wash your face, then scan the barcode you keep by the sink.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اغسل وجهك، ثم امسح الباركود الموجود عند المغسلة."
+          }
+        }
+      }
+    },
+    "Pick your sink item": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر شيئًا عند المغسلة"
+          }
+        }
+      }
+    },
+    "Wash your face": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اغسل وجهك"
+          }
+        }
+      }
+    },
+    "Or wash your face and scan": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أو اغسل وجهك وامسح"
+          }
+        }
+      }
+    },
+    "HRV is below your normal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HRV أقل من معدلك"
+          }
+        }
+      }
+    },
+    "A hard day, a short night or stress can do this. Go easy if you feel it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قد يكون السبب يومًا شاقًا أو ليلة قصيرة أو توترًا. خفّف على نفسك إذا شعرت بذلك."
+          }
+        }
+      }
+    },
+    "Resting heart rate is down": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نبض الراحة منخفض"
+          }
+        }
+      }
+    },
+    "It's %@ bpm below your normal, usually a sign that you're well rested.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقل من معدلك بـ %@ نبضة، وهذا يعني غالبًا أنك مرتاح."
+          }
+        }
+      }
+    },
+    "Your vitals look normal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤشراتك طبيعية"
+          }
+        }
+      }
+    },
+    "Everything measured last night is inside your usual range.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل ما قيس البارحة ضمن نطاقك المعتاد."
+          }
+        }
+      }
+    },
+    "Wateen Age update": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث عمر وتين"
+          }
+        }
+      }
+    },
+    "Your Wateen Age is ready to view. See which habits are moving it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين جاهز. اعرف العادات التي تؤثر فيه."
+          }
+        }
+      }
+    },
+    "Today's strain target": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هدف الإجهاد اليوم"
+          }
+        }
+      }
+    },
+    "Aim for %@ today, based on your recovery.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استهدف %@ اليوم، حسب تعافيك."
+          }
+        }
+      }
+    },
+    "Time for a walk": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وقت المشي"
+          }
+        }
+      }
+    },
+    "You're at %@ steps so far. A short walk this evening helps.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطواتك حتى الآن %@. نزهة قصيرة هذا المساء تفيدك."
+          }
+        }
+      }
+    },
+    "Less sleep debt": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقص نوم أقل"
+          }
+        }
+      }
+    },
+    "You paid off %@ of sleep debt last night. An early night helps clear the rest.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عوّضت %@ من نقص النوم البارحة. النوم المبكر يساعدك على تعويض الباقي."
+          }
+        }
+      }
+    },
+    "Fill in your Journal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "املأ يومياتك"
+          }
+        }
+      }
+    },
+    "A few taps a day show which habits move your recovery.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بضع ضغطات في اليوم توضّح لك العادات التي تؤثر في تعافيك."
+          }
+        }
+      }
+    },
+    "Charge your band before bed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشحن سوارك قبل النوم"
+          }
+        }
+      }
+    },
+    "It's at %@%%. A full charge makes sure tonight's sleep is recorded.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شحنه %@%%. الشحن الكامل يضمن حفظ نوم الليلة."
+          }
+        }
+      }
+    },
+    "Almost at a milestone": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اقتربت من إنجاز"
+          }
+        }
+      }
+    },
+    "%@ days left to your next streak badge. Keep your band on.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأيام المتبقية على وسام السلسلة التالي: %@. أبقِ سوارك على يدك."
+          }
+        }
+      }
+    },
+    "Worth a read": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستحق القراءة"
+          }
+        }
+      }
+    },
+    "You're all set.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكملت كل شيء."
+          }
+        }
+      }
+    },
+    "See recovery": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض التعافي"
+          }
+        }
+      }
+    },
+    "See sleep": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض النوم"
+          }
+        }
+      }
+    },
+    "See strain": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض الإجهاد"
+          }
+        }
+      }
+    },
+    "See stress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض التوتر"
+          }
+        }
+      }
+    },
+    "See your trend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض اتجاهك"
+          }
+        }
+      }
+    },
+    "See your Wateen Age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض عمر وتين"
+          }
+        }
+      }
+    },
+    "Open Journal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح اليوميات"
+          }
+        }
+      }
+    },
+    "Open Sleep planner": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح مخطط النوم"
+          }
+        }
+      }
+    },
+    "See your vitals": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض مؤشراتك"
+          }
+        }
+      }
+    },
+    "See your band": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض سوارك"
+          }
+        }
+      }
+    },
+    "See your progress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض تقدّمك"
+          }
+        }
+      }
+    },
+    "%@h": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@س"
+          }
+        }
+      }
+    },
+    "Go to Wateen Age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح صفحة عمر وتين"
+          }
+        }
+      }
+    },
+    "Ready to view your Wateen Age?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل أنت جاهز لرؤية عمر وتين؟"
+          }
+        }
+      }
+    },
+    "Reveal Wateen Age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكشف عمر وتين"
+          }
+        }
+      }
+    },
+    "See how your habits are shaping your long-term health.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اعرف كيف تؤثر عاداتك في صحتك على المدى الطويل."
+          }
+        }
+      }
+    },
+    "Ready to view": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاهز للعرض"
+          }
+        }
+      }
+    },
+    "Meet your Wateen Age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعرّف على عمر وتين"
+          }
+        }
+      }
+    },
+    "It reads your sleep, activity and fitness together, then says how old your habits make your body look.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجمع نومك ونشاطك ولياقتك معًا، ويخبرك كم يبدو عمر جسمك حسب عاداتك."
+          }
+        }
+      }
+    },
+    "Most of it is in your hands": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معظمه بيدك"
+          }
+        }
+      }
+    },
+    "Your birthday keeps coming, but the way you sleep, move and train can pull your Wateen Age the other way.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يزداد عمرك كل سنة، لكن نومك وحركتك وتمرينك يمكن أن تخفّض عمر وتين."
+          }
+        }
+      }
+    },
+    "Green: younger": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخضر: أصغر"
+          }
+        }
+      }
+    },
+    "Your habits are taking years off. Keep doing what works.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عاداتك تنقص من عمر وتين. واصل ما ينفعك."
+          }
+        }
+      }
+    },
+    "Blue: on track": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أزرق: على المسار"
+          }
+        }
+      }
+    },
+    "Your Wateen Age matches your real age. You're meeting the guidelines for long-term health.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين قريب من عمرك الحقيقي، أي أنك تحقق توصيات الصحة على المدى الطويل."
+          }
+        }
+      }
+    },
+    "Gold: older": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذهبي: أكبر"
+          }
+        }
+      }
+    },
+    "Some habits are adding years. The page shows which ones, and how much each one adds.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعض العادات تزيد عمر وتين. تبيّن لك الصفحة أيها، وكم تزيد كل واحدة."
+          }
+        }
+      }
+    },
+    "Wateen Age is where you stand. Pace of Aging is where you're heading, from your last 30 days.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يخبرك عمر وتين أين أنت الآن. وتخبرك سرعة التقدّم في العمر إلى أين تتجه، من آخر 30 يومًا."
+          }
+        }
+      }
+    },
+    "Slow and smooth": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطيء وهادئ"
+          }
+        }
+      }
+    },
+    "Below 1.0x, your last month is better than your last six. The orb turns round and calm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحت 1.0x يعني أن شهرك الأخير أفضل من آخر ستة أشهر. تصبح الكرة مستديرة وهادئة."
+          }
+        }
+      }
+    },
+    "At 1.0x, you're aging one year for every year that passes.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عند 1.0x تكبر سنة مع كل سنة تمر."
+          }
+        }
+      }
+    },
+    "Fast and restless": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سريع ومضطرب"
+          }
+        }
+      }
+    },
+    "Above 1.0x, your last month is behind your last six. The edge gets rougher, so you'll see it before you read it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فوق 1.0x يعني أن شهرك الأخير أضعف من آخر ستة أشهر. تتموّج حافة الكرة أكثر، فتلاحظ ذلك قبل قراءة الرقم."
+          }
+        }
+      }
+    },
+    "Older": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكبر"
+          }
+        }
+      }
+    },
+    "Younger": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصغر"
+          }
+        }
+      }
+    },
+    "30-day avg.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط 30 يومًا"
+          }
+        }
+      }
+    },
+    "6-month avg.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط 6 أشهر"
+          }
+        }
+      }
+    },
+    "Explore achievements": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفّح الإنجازات"
+          }
+        }
+      }
+    },
+    "Healthspan achievements earned: %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنجازات عمر وتين التي حققتها: %lld"
+          }
+        }
+      }
+    },
+    "It has %lld days to go on so far, so it can move up and down. It gets steadier as Wateen collects more.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لديه بيانات %lld يوم فقط حتى الآن، لذلك قد يرتفع وينخفض. ويستقر أكثر كلما زادت بياناتك."
+          }
+        }
+      }
+    },
+    "Previous week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأسبوع السابق"
+          }
+        }
+      }
+    },
+    "Next week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأسبوع التالي"
+          }
+        }
+      }
+    },
+    "Opportunity for improvement": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فرصة للتحسين"
+          }
+        }
+      }
+    },
+    "Working in your favor": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في صالحك"
+          }
+        }
+      }
+    },
+    "Pace of Aging trend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر سرعة التقدّم في العمر"
+          }
+        }
+      }
+    },
+    "Wateen Age trend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر عمر وتين"
+          }
+        }
+      }
+    },
+    "Trend View": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التغيّر مع الوقت"
+          }
+        }
+      }
+    },
+    "This adds %@ years to your Wateen Age. Your target is %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا يزيد عمر وتين %@ سنة. هدفك %@."
+          }
+        }
+      }
+    },
+    "This takes %@ years off your Wateen Age.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا ينقص من عمر وتين %@ سنة."
+          }
+        }
+      }
+    },
+    "Updates every day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتحدث كل يوم"
+          }
+        }
+      }
+    },
+    "View trend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض التغيّر"
+          }
+        }
+      }
+    },
+    "Wateen Age is still settling": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستقر عمر وتين بعد"
+          }
+        }
+      }
+    },
+    "Years older": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سنة أكبر"
+          }
+        }
+      }
+    },
+    "Years younger": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سنة أصغر"
+          }
+        }
+      }
+    },
+    "You're right on track": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت على المسار الصحيح"
+          }
+        }
+      }
+    },
+    "You're trending older": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت تتجه نحو الأكبر"
+          }
+        }
+      }
+    },
+    "You're trending younger": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت تتجه نحو الأصغر"
+          }
+        }
+      }
+    },
+    "Your Wateen Age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين"
+          }
+        }
+      }
+    },
+    "Your age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمرك"
+          }
+        }
+      }
+    },
+    "Your Wateen Age is close to your real age, a sign of balanced habits.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين قريب من عمرك الحقيقي، وهذا يدل على عادات متوازنة."
+          }
+        }
+      }
+    },
+    "Your Wateen Age is older than your real age. One small change at a time can bring it down.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين أكبر من عمرك الحقيقي. تغيير بسيط في كل مرة يمكن أن يخفّضه."
+          }
+        }
+      }
+    },
+    "Your Wateen Age is younger than your real age. Keep doing what works.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمر وتين أصغر من عمرك الحقيقي. واصل ما ينفعك."
+          }
+        }
+      }
+    },
+    "Your last 30 days are about the same (%@).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر 30 يومًا مماثلة تقريبًا (%@)."
+          }
+        }
+      }
+    },
+    "Your last 30 days are behind that (%@).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر 30 يومًا أضعف من ذلك (%@)."
+          }
+        }
+      }
+    },
+    "Your last 30 days are better than that (%@).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر 30 يومًا أفضل من ذلك (%@)."
+          }
+        }
+      }
+    },
+    "Older (higher than your real age): you're not meeting the guidelines yet. Start with the habits marked in orange: they add the most years.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكبر (أعلى من عمرك الحقيقي): لم تصل إلى التوصيات بعد. ابدأ بالعادات التي باللون البرتقالي، فهي التي تزيد أكثر السنوات."
+          }
+        }
+      }
+    },
+    "Replay the introduction": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعد عرض المقدمة"
+          }
+        }
+      }
+    },
+    "Did you fast?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل صمت؟"
+          }
+        }
+      }
+    },
+    "Was it a stressful day?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل كان يومًا مليئًا بالضغط؟"
+          }
+        }
+      }
+    },
+    "Did you travel?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل سافرت؟"
+          }
+        }
+      }
+    },
+    "Alcohol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكحول"
+          }
+        }
+      }
+    },
+    "Did you drink alcohol?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل شربت الكحول؟"
+          }
+        }
+      }
+    },
+    "Sleep after Fajr": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النوم بعد الفجر"
+          }
+        }
+      }
+    },
+    "Did you go back to sleep after Fajr?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل عدت إلى النوم بعد الفجر؟"
+          }
+        }
+      }
+    },
+    "Woken by a child": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أيقظك طفل"
+          }
+        }
+      }
+    },
+    "Did a child wake you at night?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل أيقظك طفل في الليل؟"
+          }
+        }
+      }
+    },
+    "Joint or back pain": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ألم في الظهر أو المفاصل"
+          }
+        }
+      }
+    },
+    "Did your joints or back hurt?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل آلمك ظهرك أو مفاصلك؟"
+          }
+        }
+      }
+    },
+    "Did you stretch?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل مارست تمارين الإطالة؟"
+          }
+        }
+      }
+    },
+    "Studying hard": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مذاكرة كثيرة"
+          }
+        }
+      }
+    },
+    "Did you have an exam or a long study day?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل كان لديك اختبار أو يوم مذاكرة طويل؟"
+          }
+        }
+      }
+    },
+    "Often moves sleep and recovery": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غالبًا يؤثر في النوم والتعافي"
+          }
+        }
+      }
+    },
+    "For your region": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسب منطقتك"
+          }
+        }
+      }
+    },
+    "For your age": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسب عمرك"
+          }
+        }
+      }
+    },
+    "For your cycle": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسب دورتك"
+          }
+        }
+      }
+    },
+    "For Ramadan": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسب رمضان"
+          }
+        }
+      }
+    },
+    "For how active you are": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسب نشاطك"
+          }
+        }
+      }
+    },
+    "Open in the morning": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح في الصباح"
+          }
+        }
+      }
+    },
+    "Asks about yesterday the first time you open Wateen after you wake up.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسألك عن أمس عند أول فتح لوتين بعد استيقاظك."
+          }
+        }
+      }
+    },
+    "How was yesterday?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف كان يوم أمس؟"
+          }
+        }
+      }
+    },
+    "No to the rest": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا على الباقي"
+          }
+        }
+      }
+    },
+    "Add or remove habits": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة عادات أو إزالتها"
+          }
+        }
+      }
+    },
+    "Suggested for you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقترح لك"
+          }
+        }
+      }
+    },
+    "From your age, sex, what you track and the region your phone is set to. Worked out on this phone.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من عمرك وجنسك وما تتابعه ومنطقة جوالك. يُحسب على جوالك."
+          }
+        }
+      }
+    },
+    "Your journal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يومياتك"
+          }
+        }
+      }
+    },
+    "minutes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دقيقة"
+          }
+        }
+      }
+    },
+    "Picked for you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اخترناها لك"
+          }
+        }
+      }
+    },
+    "A few quick questions each morning show what helps your sleep and recovery. We picked these from your age, sex, what you track and the region your phone is set to. Keep what fits.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بضعة أسئلة سريعة كل صباح توضّح لك ما يفيد نومك وتعافيك. اخترناها من عمرك وجنسك وما تتابعه ومنطقة جوالك. أبقِ ما يناسبك."
+          }
+        }
+      }
+    },
+    "See all habits": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض كل العادات"
+          }
+        }
+      }
+    },
+    "Start with %lld habits": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابدأ بـ %lld عادات"
+          }
+        }
+      }
+    },
+    "You can change this any time with the pencil in your Journal.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تغييرها في أي وقت من القلم في يومياتك."
+          }
+        }
+      }
+    },
+    "You chose this": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت اخترتها"
+          }
+        }
+      }
+    },
+    "Eat again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تناولها مرة أخرى"
+          }
+        }
+      }
+    },
+    "Log %@ again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل %@ مرة أخرى"
+          }
+        }
+      }
+    },
+    "Add to %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف إلى %@"
+          }
+        }
+      }
+    },
+    "Average a day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتوسط في اليوم"
+          }
+        }
+      }
+    },
+    "Protein a day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين في اليوم"
+          }
+        }
+      }
+    },
+    "g of %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غ من %lld"
+          }
+        }
+      }
+    },
+    "Log a few meals and your week shows up here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل بضع وجبات وسيظهر أسبوعك هنا."
+          }
+        }
+      }
+    },
+    "The dashed line is your goal, %@ kcal. Days with nothing logged aren't counted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخط المتقطع هو هدفك، %@ سعرة. لا تُحسب الأيام التي لم تسجّل فيها شيئًا."
+          }
+        }
+      }
+    },
+    "Breakfast": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفطور"
+          }
+        }
+      }
+    },
+    "Lunch": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الغداء"
+          }
+        }
+      }
+    },
+    "Dinner": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العشاء"
+          }
+        }
+      }
+    },
+    "Suhoor": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السحور"
+          }
+        }
+      }
+    },
+    "Bed by %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النوم %@"
+          }
+        }
+      }
+    },
+    "Wake times this week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أوقات استيقاظك هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "Dim the lights and put the phone away.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خفّف الإضاءة واترك الجوال."
+          }
+        }
+      }
+    },
+    "Why this long": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لماذا هذه المدة"
+          }
+        }
+      }
+    },
+    "Your goal, %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هدفك، %@"
+          }
+        }
+      }
+    },
+    "Time to fall asleep": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوقت حتى تنام"
+          }
+        }
+      }
+    },
+    "Edit the whole week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل الأسبوع كله"
+          }
+        }
+      }
+    },
+    "The brighter times are your own; the alarm uses them. Other days use your usual time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأوقات الواضحة حددتها أنت ويتبعها المنبّه. وتستخدم باقي الأيام وقتك المعتاد."
+          }
+        }
+      }
+    },
+    "The brighter times are your own. Other days use your usual time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأوقات الواضحة حددتها أنت. وتستخدم باقي الأيام وقتك المعتاد."
+          }
+        }
+      }
+    },
+    "In bed now, you get %@ less than your goal. Sleep soon, or set a later wake time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا نمت الآن ينقصك %@ عن هدفك. نم قريبًا أو أخّر وقت استيقاظك."
+          }
+        }
+      }
+    },
+    "Your usual need": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احتياجك المعتاد"
+          }
+        }
+      }
+    },
+    "Today's strain": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إجهاد اليوم"
+          }
+        }
+      }
+    },
+    "Naps": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القيلولات"
+          }
+        }
+      }
+    },
+    "Strain and naps update through the day. From bedtime the plan stays as it is until you wake.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتحدث الإجهاد والقيلولات طوال اليوم. ومن وقت النوم تثبت الخطة حتى تستيقظ."
+          }
+        }
+      }
+    },
+    "Strain, sleep debt and naps are added once the band has a recent night.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُضاف الإجهاد ونقص النوم والقيلولات عندما تكون لدى السوار ليلة حديثة."
+          }
+        }
+      }
+    },
+    "Choose your alarm mode": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر نوع المنبّه"
+          }
+        }
+      }
+    },
+    "Wake up at a set time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوقظك في وقت محدد."
+          }
+        }
+      }
+    },
+    "Wake up once you've reached your sleep goal.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوقظك عندما تصل إلى هدف نومك."
+          }
+        }
+      }
+    },
+    "Wake up once your Recovery is green.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوقظك عندما يصبح تعافيك أخضر."
+          }
+        }
+      }
+    },
+    "Anything else about that day?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل هناك شيء آخر عن ذلك اليوم؟"
+          }
+        }
+      }
+    },
+    "Sleep with the band on to see your Recovery.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارتدِ السوار أثناء النوم لترى تعافيك."
+          }
+        }
+      }
+    },
+    "Your scores appear after a few nights with the band.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر درجاتك بعد بضع ليالٍ مع السوار."
+          }
+        }
+      }
+    },
+    "You're recovered.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك متعافٍ."
+          }
+        }
+      }
+    },
+    "You're partly recovered.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك متعافٍ جزئيًا."
+          }
+        }
+      }
+    },
+    "Your body needs rest.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك يحتاج إلى الراحة."
+          }
+        }
+      }
+    },
+    "A good day to push yourself.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم مناسب لبذل جهد أكبر."
+          }
+        }
+      }
+    },
+    "A normal day suits you.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يناسبك يوم عادي."
+          }
+        }
+      }
+    },
+    "Take it easy today.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خفّف جهدك اليوم."
+          }
+        }
+      }
+    },
+    "You reached today's Strain target, %@ to %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلغت هدف الإجهاد اليوم، من %@ إلى %@."
+          }
+        }
+      }
+    },
+    "You passed today's Strain target, %@ to %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجاوزت هدف الإجهاد اليوم، من %@ إلى %@."
+          }
+        }
+      }
+    },
+    "Aim for a Strain of %@ to %@ today.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هدفك اليوم إجهاد من %@ إلى %@."
+          }
+        }
+      }
+    },
+    "Zones 1-3 this week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطاقات النبض 1-3 هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "Zones 4-5 this week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطاقات النبض 4-5 هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "All zones this week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل النطاقات هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "Strength this week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمارين القوة هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "Usually %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المعتاد %@"
+          }
+        }
+      }
+    },
+    "Bedtime": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موعد النوم"
+          }
+        }
+      }
+    },
+    "Alarm at %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المنبّه %@"
+          }
+        }
+      }
+    },
+    "Yesterday is logged": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّلت يوم أمس"
+          }
+        }
+      }
+    },
+    "Tap to open your journal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط لفتح اليوميات"
+          }
+        }
+      }
+    },
+    "A few quick questions": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بضعة أسئلة سريعة"
+          }
+        }
+      }
+    },
+    "New design": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التصميم الجديد"
+          }
+        }
+      }
+    },
+    "Most of the main pages have it now. Turn it off to go back to the earlier look. Your data stays the same.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معظم الصفحات الرئيسية بهذا التصميم الآن. أوقفه للعودة إلى الشكل السابق. تبقى بياناتك كما هي."
+          }
+        }
+      }
+    },
+    "Very close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قريب جدًا"
+          }
+        }
+      }
+    },
+    "Quite close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قريب"
+          }
+        }
+      }
+    },
+    "Not close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير قريب"
+          }
+        }
+      }
+    },
+    "Not enough nights yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الليالي غير كافية بعد"
+          }
+        }
+      }
+    },
+    "What affects you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما يؤثر فيك"
+          }
+        }
+      }
+    },
+    "Your experiment": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجربتك"
+          }
+        }
+      }
+    },
+    "Your data": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بياناتك"
+          }
+        }
+      }
+    },
+    "How close to WHOOP": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدى القرب من WHOOP"
+          }
+        }
+      }
+    },
+    "%lld of %lld numbers are close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأرقام القريبة: %lld من %lld"
+          }
+        }
+      }
+    },
+    "Compare with your WHOOP": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قارن مع WHOOP"
+          }
+        }
+      }
+    },
+    "Comparing your nights…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ مقارنة لياليك…"
+          }
+        }
+      }
+    },
+    "The nearer to the middle, the closer Wateen is to WHOOP.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كلما اقتربت النقطة من الوسط، كان وتين أقرب إلى WHOOP."
+          }
+        }
+      }
+    },
+    "Bring in your WHOOP export, and Wateen shows how close each of its numbers is.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استورد بياناتك من WHOOP ليعرض وتين مدى قرب كل رقم من أرقامه."
+          }
+        }
+      }
+    },
+    "It fills in once Wateen and WHOOP have both measured %lld of the same days.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يظهر هذا عندما يقيس وتين وWHOOP الأيام نفسها. الحد الأدنى للأيام: %lld."
+          }
+        }
+      }
+    },
+    "Closest": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأقرب"
+          }
+        }
+      }
+    },
+    "Furthest": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأبعد"
+          }
+        }
+      }
+    },
+    "Days compared": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأيام المقارَنة"
+          }
+        }
+      }
+    },
+    "Likely related, not proven. The longer the bar, the stronger the link.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العلاقة مرجّحة لكنها غير مثبتة. كلما طال الشريط، كانت العلاقة أقوى."
+          }
+        }
+      }
+    },
+    "Before": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قبل"
+          }
+        }
+      }
+    },
+    "So far": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حتى الآن"
+          }
+        }
+      }
+    },
+    "What counts as close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متى يكون الرقم قريبًا؟"
+          }
+        }
+      }
+    },
+    "Day by day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يومًا بيوم"
+          }
+        }
+      }
+    },
+    "Update WHOOP's numbers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث أرقام WHOOP"
+          }
+        }
+      }
+    },
+    "Add a WHOOP screenshot": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة لقطة شاشة من WHOOP"
+          }
+        }
+      }
+    },
+    "Methods and advanced": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الطرق والخيارات المتقدمة"
+          }
+        }
+      }
+    },
+    "Usually off by": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفرق المعتاد"
+          }
+        }
+      }
+    },
+    "Each number is how far Wateen usually is from WHOOP: the average over every day that both measured. Bigger differences count in full.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوضح كل رقم مقدار الفرق المعتاد بين وتين وWHOOP، وهو متوسط الفرق في كل الأيام التي قاسها الاثنان. تُحسب الفروق الكبيرة كاملة."
+          }
+        }
+      }
+    },
+    "Anything further is not close. With fewer than %lld days, nothing is said yet.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أي فرق أكبر من ذلك يعني أن الرقم غير قريب. لا يظهر حكم إذا كان عدد الأيام أقل من %lld."
+          }
+        }
+      }
+    },
+    "These limits are Wateen's own choice, not WHOOP's. Wateen also learns from your WHOOP export, so days in that export can look a little closer than new days will be.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الحدود من اختيار وتين، وليست من WHOOP. يتعلم وتين أيضًا من بياناتك المستوردة من WHOOP، لذلك قد تبدو أيامها أقرب قليلًا من الأيام الجديدة."
+          }
+        }
+      }
+    },
+    "Insights": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أثر العادات"
+          }
+        }
+      }
+    },
+    "Go to bed now for your sleep need.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اذهب إلى السرير الآن لتأخذ حاجتك من النوم."
+          }
+        }
+      }
+    },
+    "It was %@ on every day measured in this period.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كانت القيمة %@ في كل الأيام التي قِيست في هذه الفترة."
+          }
+        }
+      }
+    },
+    "Sleep with the band on to see your night.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نم والسوار على يدك لترى ليلتك."
+          }
+        }
+      }
+    },
+    "This night isn't scored.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد نتيجة لهذه الليلة."
+          }
+        }
+      }
+    },
+    "You slept well.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمت جيدًا."
+          }
+        }
+      }
+    },
+    "A decent night.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليلة لا بأس بها."
+          }
+        }
+      }
+    },
+    "Not your best night.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تكن أفضل لياليك."
+          }
+        }
+      }
+    },
+    "You slept %@ and needed %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمت %@، وكنت تحتاج إلى %@."
+          }
+        }
+      }
+    },
+    "Your HRV helped most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما ساعد هو تقلّب نبضك."
+          }
+        }
+      }
+    },
+    "Your resting heart rate helped most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما ساعد هو نبض راحتك."
+          }
+        }
+      }
+    },
+    "Your sleep helped most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما ساعد هو نومك."
+          }
+        }
+      }
+    },
+    "Your HRV held it back most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما خفضه هو تقلّب نبضك."
+          }
+        }
+      }
+    },
+    "Your resting heart rate held it back most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما خفضه هو نبض راحتك."
+          }
+        }
+      }
+    },
+    "Short sleep held it back most.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكثر ما خفضه هو قلة نومك."
+          }
+        }
+      }
+    },
+    "A light day so far.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم خفيف حتى الآن."
+          }
+        }
+      }
+    },
+    "A moderate day so far.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم متوسط حتى الآن."
+          }
+        }
+      }
+    },
+    "A strenuous day so far.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم شاق حتى الآن."
+          }
+        }
+      }
+    },
+    "An all-out day so far.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم بأقصى جهد حتى الآن."
+          }
+        }
+      }
+    },
+    "A light day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم خفيف."
+          }
+        }
+      }
+    },
+    "A moderate day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم متوسط."
+          }
+        }
+      }
+    },
+    "A strenuous day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم شاق."
+          }
+        }
+      }
+    },
+    "An all-out day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم بأقصى جهد."
+          }
+        }
+      }
+    },
+    "The target that day was %@ to %@.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كان الهدف في ذلك اليوم من %1$@ إلى %2$@."
+          }
+        }
+      }
+    },
+    "Wear the band to see today's Strain.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارتدِ السوار لترى إجهاد اليوم."
+          }
+        }
+      }
+    },
+    "Outside your usual range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خارج نطاقك المعتاد"
+          }
+        }
+      }
+    },
+    "Nothing stands out": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا شيء غير معتاد"
+          }
+        }
+      }
+    },
+    "Last night's readings, each against your own nights.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءات الليلة الماضية، كلٌّ منها مقارنةً بلياليك أنت."
+          }
+        }
+      }
+    },
+    "Sleep with the band on to see your readings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نم والسوار على معصمك لترى قراءاتك."
+          }
+        }
+      }
+    },
+    "Wateen is learning what's usual for you.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعلّم وتين ما هو معتاد لديك."
+          }
+        }
+      }
+    },
+    "Your heart rate shows here while the band is on.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يظهر نبضك هنا ما دام السوار على معصمك."
+          }
+        }
+      }
+    },
+    "Your body is calm.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك هادئ."
+          }
+        }
+      }
+    },
+    "Your body is alert.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك متيقّظ."
+          }
+        }
+      }
+    },
+    "Your body is under stress.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جسمك تحت التوتر."
+          }
+        }
+      }
+    },
+    "A calm day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم هادئ."
+          }
+        }
+      }
+    },
+    "An alert day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم متيقّظ."
+          }
+        }
+      }
+    },
+    "A stressful day.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم متوتر."
+          }
+        }
+      }
+    },
+    "Next: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التالي: %@"
+          }
+        }
+      }
+    },
+    "Night %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الليلة %lld"
+          }
+        }
+      }
+    },
+    "Your numbers today": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرقامك اليوم"
+          }
+        }
+      }
+    },
+    "Ask about today": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسأل عن يومك"
+          }
+        }
+      }
+    },
+    "Ask about your body": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسأل عن جسمك"
+          }
+        }
+      }
+    },
+    "You slept %@. How did you feel when you woke up?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمت %@. كيف شعرت عندما استيقظت؟"
+          }
+        }
+      }
+    },
+    "How did you feel when you woke up?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف شعرت عندما استيقظت؟"
+          }
+        }
+      }
+    },
+    "Your recovery is low": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعافيك منخفض"
+          }
+        }
+      }
+    },
+    "Your recovery is high": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعافيك مرتفع"
+          }
+        }
+      }
+    },
+    "Your recovery is in the middle": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعافيك متوسط"
+          }
+        }
+      }
+    },
+    "Your stress is high right now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توترك مرتفع الآن"
+          }
+        }
+      }
+    },
+    "You had a short night": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كانت ليلتك قصيرة"
+          }
+        }
+      }
+    },
+    "To protect tonight's sleep": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لتحمي نومك الليلة"
+          }
+        }
+      }
+    },
+    "From what you logged today": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مما سجّلته اليوم"
+          }
+        }
+      }
+    },
+    "Your last 7 days": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر 7 أيام"
+          }
+        }
+      }
+    },
+    "The last 7 days, in short": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر 7 أيام باختصار"
+          }
+        }
+      }
+    },
+    "Heart and cholesterol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القلب والكوليسترول"
+          }
+        }
+      }
+    },
+    "Blood sugar and metabolism": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سكر الدم والأيض"
+          }
+        }
+      }
+    },
+    "Hormones": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهرمونات"
+          }
+        }
+      }
+    },
+    "Thyroid": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الغدة الدرقية"
+          }
+        }
+      }
+    },
+    "Blood cells": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خلايا الدم"
+          }
+        }
+      }
+    },
+    "Iron stores": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مخزون الحديد"
+          }
+        }
+      }
+    },
+    "Vitamins and minerals": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفيتامينات والمعادن"
+          }
+        }
+      }
+    },
+    "Liver function": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وظائف الكبد"
+          }
+        }
+      }
+    },
+    "Kidneys and salts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلى والأملاح"
+          }
+        }
+      }
+    },
+    "Inflammation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الالتهاب"
+          }
+        }
+      }
+    },
+    "Fatty acids": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأحماض الدهنية"
+          }
+        }
+      }
+    },
+    "1,5-Anhydroglucitol (1,5-AG)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1,5-أنهيدروغلوسيتول (⁦1,5-AG⁩)"
+          }
+        }
+      }
+    },
+    "Adiponectin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أديبونيكتين"
+          }
+        }
+      }
+    },
+    "Adiponectin / Leptin Ratio (LAR)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الأديبونيكتين إلى اللبتين (LAR)"
+          }
+        }
+      }
+    },
+    "Alanine Aminotransferase (ALT)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ناقلة أمين الألانين (ALT)"
+          }
+        }
+      }
+    },
+    "Albumin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الألبومين"
+          }
+        }
+      }
+    },
+    "Albumin / Globulin Ratio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الألبومين إلى الغلوبولين"
+          }
+        }
+      }
+    },
+    "Alkaline Phosphatase (ALP)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفوسفاتاز القلوية (ALP)"
+          }
+        }
+      }
+    },
+    "Anion Gap": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفجوة الأنيونية"
+          }
+        }
+      }
+    },
+    "Anti-Müllerian Hormone (AMH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهرمون المضاد لمولر (AMH)"
+          }
+        }
+      }
+    },
+    "Apolipoprotein A1 (ApoA1)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين الدهني A1 (ApoA1)"
+          }
+        }
+      }
+    },
+    "Apolipoprotein B (ApoB)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين الدهني B (ApoB)"
+          }
+        }
+      }
+    },
+    "Arachidonic Acid (AA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض الأراكيدونيك (AA)"
+          }
+        }
+      }
+    },
+    "Aspartate Aminotransferase (AST)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ناقلة أمين الأسبارتات (AST)"
+          }
+        }
+      }
+    },
+    "Basophil %": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الخلايا القاعدية %"
+          }
+        }
+      }
+    },
+    "Basophils": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخلايا القاعدية"
+          }
+        }
+      }
+    },
+    "Bilirubin, Direct": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البيليروبين المباشر"
+          }
+        }
+      }
+    },
+    "Bilirubin, Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البيليروبين الكلي"
+          }
+        }
+      }
+    },
+    "Blood Urea Nitrogen (BUN)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نيتروجين يوريا الدم (BUN)"
+          }
+        }
+      }
+    },
+    "BUN / Creatinine Ratio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة نيتروجين اليوريا إلى الكرياتينين"
+          }
+        }
+      }
+    },
+    "C-Peptide": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الببتيد C"
+          }
+        }
+      }
+    },
+    "Calcium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكالسيوم"
+          }
+        }
+      }
+    },
+    "Carbon Dioxide": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ثاني أكسيد الكربون"
+          }
+        }
+      }
+    },
+    "Chloride": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكلوريد"
+          }
+        }
+      }
+    },
+    "Cholesterol / HDL Ratio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الكوليسترول إلى الكوليسترول النافع"
+          }
+        }
+      }
+    },
+    "Cholesterol, Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكوليسترول الكلي"
+          }
+        }
+      }
+    },
+    "Corrected Calcium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكالسيوم المصحح"
+          }
+        }
+      }
+    },
+    "Cortisol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكورتيزول"
+          }
+        }
+      }
+    },
+    "Creatine Kinase (CK)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيناز الكرياتين (CK)"
+          }
+        }
+      }
+    },
+    "Creatinine": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكرياتينين"
+          }
+        }
+      }
+    },
+    "Cystatin C": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيستاتين C"
+          }
+        }
+      }
+    },
+    "Cystatin C eGFR": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدل الترشيح الكبيبي بالسيستاتين C"
+          }
+        }
+      }
+    },
+    "DHEA Sulfate": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كبريتات الديهيدرو إيبي أندروستيرون (DHEA-S)"
+          }
+        }
+      }
+    },
+    "Dihydrotestosterone (DHT)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ديهيدروتستوستيرون (DHT)"
+          }
+        }
+      }
+    },
+    "Docosahexaenoic Acid (DHA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض الدوكوساهيكسانويك (DHA)"
+          }
+        }
+      }
+    },
+    "Docosapentaenoic Acid (DPA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض الدوكوسابنتانويك (DPA)"
+          }
+        }
+      }
+    },
+    "Eicosapentaenoic Acid (EPA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض الإيكوسابنتانويك (EPA)"
+          }
+        }
+      }
+    },
+    "Eosinophil %": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الخلايا الحمضية %"
+          }
+        }
+      }
+    },
+    "Eosinophils": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخلايا الحمضية"
+          }
+        }
+      }
+    },
+    "Erythrocyte Sedimentation Rate (ESR)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرعة ترسب الدم (ESR)"
+          }
+        }
+      }
+    },
+    "Estimated Average Glucose (eAG)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط سكر الدم المقدّر (eAG)"
+          }
+        }
+      }
+    },
+    "Estimated Glomerular Filtration Rate (eGFR)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدل الترشيح الكبيبي المقدّر (eGFR)"
+          }
+        }
+      }
+    },
+    "Estradiol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإستراديول"
+          }
+        }
+      }
+    },
+    "Ferritin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفيريتين (مخزون الحديد)"
+          }
+        }
+      }
+    },
+    "FIB-4 Index": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤشر FIB-4"
+          }
+        }
+      }
+    },
+    "Fibrinogen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفيبرينوجين"
+          }
+        }
+      }
+    },
+    "Folate (Vitamin B9)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفولات (فيتامين ب9)"
+          }
+        }
+      }
+    },
+    "Follicle Stimulating Hormone (FSH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهرمون المنبه للجريب (FSH)"
+          }
+        }
+      }
+    },
+    "Free Androgen Index": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤشر الأندروجين الحر"
+          }
+        }
+      }
+    },
+    "Free T3": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون T3 الحر"
+          }
+        }
+      }
+    },
+    "Free T4": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون T4 الحر"
+          }
+        }
+      }
+    },
+    "Free Testosterone": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التستوستيرون الحر"
+          }
+        }
+      }
+    },
+    "Gamma-Glutamyl Transferase (GGT)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ناقلة غاما غلوتاميل (GGT)"
+          }
+        }
+      }
+    },
+    "Globulin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الغلوبولين"
+          }
+        }
+      }
+    },
+    "Glucose": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سكر الدم (الغلوكوز)"
+          }
+        }
+      }
+    },
+    "HDL Cholesterol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكوليسترول النافع (HDL)"
+          }
+        }
+      }
+    },
+    "HDL Large": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جزيئات HDL الكبيرة"
+          }
+        }
+      }
+    },
+    "Hematocrit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهيماتوكريت"
+          }
+        }
+      }
+    },
+    "Hemoglobin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهيموغلوبين"
+          }
+        }
+      }
+    },
+    "Hemoglobin A1c (HbA1c)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السكر التراكمي (HbA1c)"
+          }
+        }
+      }
+    },
+    "High-Sensitivity C-Reactive Protein (hs-CRP)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين التفاعلي C عالي الحساسية (hs-CRP)"
+          }
+        }
+      }
+    },
+    "Homocysteine": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهوموسيستين"
+          }
+        }
+      }
+    },
+    "IGF-1": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عامل النمو الشبيه بالإنسولين 1 (IGF-1)"
+          }
+        }
+      }
+    },
+    "Insulin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإنسولين"
+          }
+        }
+      }
+    },
+    "Iodine": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اليود"
+          }
+        }
+      }
+    },
+    "Iron % Saturation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة تشبع الحديد %"
+          }
+        }
+      }
+    },
+    "Lactate Dehydrogenase (LDH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نازعة هيدروجين اللاكتات (LDH)"
+          }
+        }
+      }
+    },
+    "LDL / HDL Ratio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الكوليسترول الضار إلى النافع"
+          }
+        }
+      }
+    },
+    "LDL Cholesterol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكوليسترول الضار (LDL)"
+          }
+        }
+      }
+    },
+    "LDL Medium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جزيئات LDL المتوسطة"
+          }
+        }
+      }
+    },
+    "LDL Particle Number": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عدد جزيئات LDL"
+          }
+        }
+      }
+    },
+    "LDL Peak Size": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حجم جزيئات LDL"
+          }
+        }
+      }
+    },
+    "LDL Small": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جزيئات LDL الصغيرة"
+          }
+        }
+      }
+    },
+    "Leptin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللبتين"
+          }
+        }
+      }
+    },
+    "Linoleic Acid (LA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض اللينوليك (LA)"
+          }
+        }
+      }
+    },
+    "Lipoprotein (a)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين الدهني (a)"
+          }
+        }
+      }
+    },
+    "Luteinizing Hormone (LH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهرمون الملوتن (LH)"
+          }
+        }
+      }
+    },
+    "Lymphocyte %": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الخلايا اللمفاوية %"
+          }
+        }
+      }
+    },
+    "Lymphocytes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخلايا اللمفاوية"
+          }
+        }
+      }
+    },
+    "Magnesium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المغنيسيوم"
+          }
+        }
+      }
+    },
+    "Mean Corpuscular Hemoglobin (MCH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط هيموغلوبين الكرية (MCH)"
+          }
+        }
+      }
+    },
+    "Mean Corpuscular Hemoglobin Concentration (MCHC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط تركيز هيموغلوبين الكرية (MCHC)"
+          }
+        }
+      }
+    },
+    "Mean Corpuscular Volume (MCV)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط حجم الكرية (MCV)"
+          }
+        }
+      }
+    },
+    "Mean Platelet Volume (MPV)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط حجم الصفائح (MPV)"
+          }
+        }
+      }
+    },
+    "Methylmalonic Acid (MMA)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض الميثيل مالونيك (MMA)"
+          }
+        }
+      }
+    },
+    "Monocyte %": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الخلايا الوحيدة %"
+          }
+        }
+      }
+    },
+    "Monocytes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخلايا الوحيدة"
+          }
+        }
+      }
+    },
+    "Neutrophil %": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة الخلايا المتعادلة %"
+          }
+        }
+      }
+    },
+    "Neutrophils": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخلايا المتعادلة"
+          }
+        }
+      }
+    },
+    "Non-HDL Cholesterol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكوليسترول غير النافع (Non-HDL)"
+          }
+        }
+      }
+    },
+    "Omega-3 Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجموع أوميغا 3"
+          }
+        }
+      }
+    },
+    "Omega-6 / Omega-3 Ratio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة أوميغا 6 إلى أوميغا 3"
+          }
+        }
+      }
+    },
+    "Omega-6 Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجموع أوميغا 6"
+          }
+        }
+      }
+    },
+    "Parathyroid Hormone (PTH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون الغدة جار الدرقية (PTH)"
+          }
+        }
+      }
+    },
+    "Phosphorus": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفوسفور"
+          }
+        }
+      }
+    },
+    "Plasma Osmolality": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسمولالية البلازما"
+          }
+        }
+      }
+    },
+    "Platelets": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفائح الدموية"
+          }
+        }
+      }
+    },
+    "Potassium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البوتاسيوم"
+          }
+        }
+      }
+    },
+    "Progesterone": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروجسترون"
+          }
+        }
+      }
+    },
+    "Prolactin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البرولاكتين"
+          }
+        }
+      }
+    },
+    "PSA % Free": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسبة PSA الحر %"
+          }
+        }
+      }
+    },
+    "PSA, Free": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستضد البروستاتا الحر (PSA)"
+          }
+        }
+      }
+    },
+    "PSA, Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستضد البروستاتا الكلي (PSA)"
+          }
+        }
+      }
+    },
+    "Red Blood Cells (RBC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خلايا الدم الحمراء (RBC)"
+          }
+        }
+      }
+    },
+    "Red Cell Distribution Width (RDW)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توزع حجم الكريات الحمراء (RDW)"
+          }
+        }
+      }
+    },
+    "Reverse T3": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون T3 العكسي"
+          }
+        }
+      }
+    },
+    "Selenium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السيلينيوم"
+          }
+        }
+      }
+    },
+    "Sex Hormone Binding Globulin (SHBG)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الغلوبولين الرابط للهرمونات الجنسية (SHBG)"
+          }
+        }
+      }
+    },
+    "Sodium": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوديوم"
+          }
+        }
+      }
+    },
+    "Testosterone, Total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التستوستيرون الكلي"
+          }
+        }
+      }
+    },
+    "Thyroglobulin Antibodies (TgAb)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأجسام المضادة للثيروغلوبولين (TgAb)"
+          }
+        }
+      }
+    },
+    "Thyroid Peroxidase Antibodies (TPO)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأجسام المضادة لبيروكسيداز الدرقية (TPO)"
+          }
+        }
+      }
+    },
+    "Thyroid Stimulating Hormone (TSH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهرمون المنبه للدرقية (TSH)"
+          }
+        }
+      }
+    },
+    "Total Iron Binding Capacity (TIBC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السعة الكلية لربط الحديد (TIBC)"
+          }
+        }
+      }
+    },
+    "Total Protein": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البروتين الكلي"
+          }
+        }
+      }
+    },
+    "Total T3": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون T3 الكلي"
+          }
+        }
+      }
+    },
+    "Total T4": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هرمون T4 الكلي"
+          }
+        }
+      }
+    },
+    "Transferrin": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترانسفيرين"
+          }
+        }
+      }
+    },
+    "Triglycerides": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدهون الثلاثية"
+          }
+        }
+      }
+    },
+    "Urea": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اليوريا"
+          }
+        }
+      }
+    },
+    "Uric Acid": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حمض اليوريك"
+          }
+        }
+      }
+    },
+    "Vitamin A": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين أ"
+          }
+        }
+      }
+    },
+    "Vitamin B12": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين ب12"
+          }
+        }
+      }
+    },
+    "Vitamin B6": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين ب6"
+          }
+        }
+      }
+    },
+    "Vitamin C": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين ج"
+          }
+        }
+      }
+    },
+    "Vitamin D (25-OH)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين د (⁦25-OH⁩)"
+          }
+        }
+      }
+    },
+    "Vitamin E": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فيتامين هـ"
+          }
+        }
+      }
+    },
+    "VLDL Cholesterol": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كوليسترول VLDL"
+          }
+        }
+      }
+    },
+    "White Blood Cells (WBC)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خلايا الدم البيضاء (WBC)"
+          }
+        }
+      }
+    },
+    "Zinc": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الزنك"
+          }
+        }
+      }
+    },
+    "Labs summary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملخص التحاليل"
+          }
+        }
+      }
+    },
+    "Search for vitamin D, cortisol…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث عن فيتامين د، كورتيزول…"
+          }
+        }
+      }
+    },
+    "Filter and sort": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفية وترتيب"
+          }
+        }
+      }
+    },
+    "In range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضمن النطاق"
+          }
+        }
+      }
+    },
+    "No lab range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دون نطاق من المختبر"
+          }
+        }
+      }
+    },
+    "Out of range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خارج النطاق"
+          }
+        }
+      }
+    },
+    "No data available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد بيانات"
+          }
+        }
+      }
+    },
+    "Not tested yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُفحص بعد"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض"
+          }
+        }
+      }
+    },
+    "Sort by": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترتيب حسب"
+          }
+        }
+      }
+    },
+    "A to Z": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبجديًا"
+          }
+        }
+      }
+    },
+    "Newest test": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أحدث تحليل"
+          }
+        }
+      }
+    },
+    "Type of test": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوع التحليل"
+          }
+        }
+      }
+    },
+    "All types": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل الأنواع"
+          }
+        }
+      }
+    },
+    "No biomarkers match.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مؤشرات مطابقة."
+          }
+        }
+      }
+    },
+    "No result yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد نتيجة بعد"
+          }
+        }
+      }
+    },
+    "Upload a lab report that includes this test, and its value and history show here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارفع تقرير مختبر يتضمن هذا التحليل، وستظهر قيمته وتاريخه هنا."
+          }
+        }
+      }
+    },
+    "What does %@ show in a blood test, and when is it worth asking my doctor about it?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ماذا يوضح تحليل %@ في فحص الدم، ومتى يستحق أن أسأل طبيبي عنه؟"
+          }
+        }
+      }
+    },
+    "Get deeper health insights by adding your lab results from doctor visits to your band data.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افهم صحتك بعمق أكبر بإضافة نتائج تحاليلك من زيارات الطبيب إلى بيانات سوارك."
+          }
+        }
+      }
+    },
+    "Upload lab test results from doctor visits to follow slow, meaningful change in your biomarkers over time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارفع نتائج تحاليلك من زيارات الطبيب لتتابع التغيّر البطيء والمهم في مؤشراتك مع الوقت."
+          }
+        }
+      }
+    },
+    "Important note": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظة مهمة"
+          }
+        }
+      }
+    },
+    "Reports stay on your phone. Only the photo or PDF you add goes to your own AI to be read.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى التقارير على هاتفك. ولا يُرسل سوى الصورة أو ملف PDF الذي تضيفه إلى الذكاء الاصطناعي الخاص بك ليقرأه."
+          }
+        }
+      }
+    },
+    "Wateen isn't a laboratory or a healthcare provider. The values and ranges are your lab's, read by AI, and AI can make mistakes. Check them against the report, and talk to your doctor about anything flagged.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وتين ليس مختبرًا ولا جهة رعاية صحية. القيم والنطاقات من مختبرك، ويقرؤها الذكاء الاصطناعي، وقد يخطئ. راجعها مع التقرير، وتحدّث مع طبيبك عن أي نتيجة خارج النطاق."
+          }
+        }
+      }
+    },
+    "%lld/%lld metrics within range": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld من المؤشرات ضمن المعدل"
+          }
+        }
+      }
+    },
+    "slower vs. last week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبطأ من الأسبوع الماضي"
+          }
+        }
+      }
+    },
+    "faster vs. last week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسرع من الأسبوع الماضي"
+          }
+        }
+      }
+    },
+    "same as last week": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثل الأسبوع الماضي"
+          }
+        }
+      }
+    },
+    "Today's high stress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التوتر المرتفع اليوم"
+          }
+        }
+      }
+    },
+    "vs. typical %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عن %@ المعتاد"
+          }
+        }
+      }
+    },
+    "Lower than on a typical %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقل من يوم %@ المعتاد"
+          }
+        }
+      }
+    },
+    "Higher than on a typical %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعلى من يوم %@ المعتاد"
+          }
+        }
+      }
+    },
+    "About the same as a typical %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قريب من يوم %@ المعتاد"
+          }
+        }
+      }
+    },
+    "SpO₂": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأكسجين"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مفتوح"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطوي"
+          }
+        }
+      }
+    },
+    "Pace of Aging is still calibrating. It stays near 1.0x at first and gets clearer with more days.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرعة التقدّم في العمر لا تزال قيد المعايرة. تبقى قريبة من 1.0x في البداية، ثم تتضح مع زيادة الأيام."
+          }
+        }
+      }
+    },
+    "Shows once %lld of your last 30 days have data.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر عندما تتوفر بيانات %lld يومًا من آخر 30 يومًا."
           }
         }
       }

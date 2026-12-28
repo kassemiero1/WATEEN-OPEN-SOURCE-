@@ -50,6 +50,15 @@ struct InsightContext {
     var ramadan = false
     var female = false
     var greenEver = 0                         // green days so far
+    var debtDropMin = 0.0                    // sleep debt paid since yesterday
+    var debtHours = 0.0
+    var hrvLow = false
+    var ageReady = false
+    var vitalsNormal = false
+    var journalMissing = false
+    var batteryLow: Int?
+    var hour = 12
+    var article: String?
 }
 
 struct DailyInsight: Identifiable {
@@ -102,7 +111,20 @@ enum DailyInsights {
             guard b > 0, a / b >= 1.08 else { return nil }; return i((a / b - 1) * 100) },
         .init(id: "resp-up", title: "Breathing faster at night", body: "Your breathing rate was higher than usual. If you also feel off, rest and watch for symptoms.", priority: 72) { c in
             guard let r = c.respRate, r >= 20.5 else { return nil }; return "" },
+        .init(id: "hrv-low", title: "HRV is below your normal", body: "A hard day, a short night or stress can do this. Go easy if you feel it.", priority: 63) {
+            $0.hrvLow ? "" : nil },
+        .init(id: "rhr-down", title: "Resting heart rate is down", body: "It's %@ bpm below your normal, usually a sign that you're well rested.", priority: 48) { c in
+            guard let r = c.restingHR, let n = c.rhrNormal, n - r >= 4 else { return nil }; return i(n - r) },
+        .init(id: "vitals-normal", title: "Your vitals look normal", body: "Everything measured last night is inside your usual range.", priority: 32) {
+            $0.vitalsNormal ? "" : nil },
+        .init(id: "age-update", title: "Wateen Age update", body: "Your Wateen Age is ready to view. See which habits are moving it.", priority: 73) {
+            $0.ageReady ? "" : nil },
         // Strain
+        .init(id: "strain-target", title: "Today's strain target", body: "Aim for %@ today, based on your recovery.", priority: 31) { c in
+            guard let s = c.strain, let t = c.strainTarget, s < t.lowerBound, c.hour < 20 else { return nil }
+            return "\(d(t.lowerBound))–\(d(t.upperBound))" },
+        .init(id: "walk", title: "Time for a walk", body: "You're at %@ steps so far. A short walk this evening helps.", priority: 36) { c in
+            guard let s = c.steps, s < 4000, (16..<22).contains(c.hour) else { return nil }; return Fmt.number(s) },
         .init(id: "optimal-strain", title: "Reaching optimal strain", body: "You're in your best range for today. Keep going toward %@ for a little more fitness gain.", priority: 60) { c in
             guard let s = c.strain, let t = c.strainTarget, t.contains(s), s < t.upperBound - 0.3 else { return nil }; return d(t.upperBound) },
         .init(id: "over-target", title: "Past your target", body: "You went above today's target. Fine now and then, just make tonight's sleep count.", priority: 58) { c in
@@ -124,6 +146,8 @@ enum DailyInsights {
             guard let a = c.asleepHours, let n = c.needHours, a >= n else { return nil }; return "" },
         .init(id: "debt-cleared", title: "Sleep debt paid off", body: "A longer night cleared most of your sleep debt. Try to keep bedtime close to tonight's plan.", priority: 57) { c in
             guard let a = c.asleepHours, let n = c.needHours, a >= n + 0.75 else { return nil }; return "" },
+        .init(id: "debt-down", title: "Less sleep debt", body: "You paid off %@ of sleep debt last night. An early night helps clear the rest.", priority: 71) { c in
+            guard c.debtDropMin >= 20, c.debtHours * 60 >= 10 else { return nil }; return Fmt.duration(minutes: c.debtDropMin) },
         .init(id: "short-night", title: "A short night", body: "You slept %@. Even a 20-minute nap before 4 PM can take the edge off.", priority: 75) { c in
             guard let a = c.asleepHours, a < 6 else { return nil }; return Fmt.duration(hours: a) },
         .init(id: "deep-up", title: "Extra deep sleep", body: "More deep sleep than usual. That's when your body does most of its physical repair.", priority: 44) { c in
@@ -150,7 +174,14 @@ enum DailyInsights {
             $0.waterDays >= 5 ? "" : nil },
         .init(id: "protein", title: "Protein target reached", body: "You reached %@ g of protein today, right on your goal.", priority: 33) { c in
             guard let p = c.proteinToday, let g = c.proteinGoal, g > 0, p >= g else { return nil }; return i(p) },
+        .init(id: "journal", title: "Fill in your Journal", body: "A few taps a day show which habits move your recovery.", priority: 25) {
+            $0.journalMissing ? "" : nil },
+        .init(id: "charge", title: "Charge your band before bed", body: "It's at %@%%. A full charge makes sure tonight's sleep is recorded.", priority: 81) { c in
+            guard let b = c.batteryLow, c.hour >= 16 else { return nil }; return "\(b)" },
         // Streak
+        .init(id: "streak-near", title: "Almost at a milestone", body: "%@ days left to your next streak badge. Keep your band on.", priority: 53) { c in
+            let left = StreakMilestones.next(after: c.streak) - c.streak
+            return c.streak > 0 && (2...3).contains(left) ? "\(left)" : nil },
         .init(id: "streak", title: "%@-day streak", body: "You've worn your band %@ days in a row. Keep it going for your next milestone.", priority: 54) {
             StreakMilestones.all.contains($0.streak) ? "\($0.streak)" : nil },
         .init(id: "streak-risk", title: "Keep your streak alive", body: "Your band has been off for a while. Put it back on today to keep your %@-day streak.", priority: 82) {
@@ -158,6 +189,8 @@ enum DailyInsights {
         // Ramadan
         .init(id: "ramadan-sleep", title: "Split sleep in Ramadan", body: "Your core sleep was short. A nap after Dhuhr helps fill the gap.", priority: 77) { c in
             c.ramadan && (c.asleepHours ?? 9) < 5.5 ? "" : nil },
+        // Something to read, when the day has little else to say (see `stack`).
+        .init(id: "article", title: "Worth a read", body: "%@", priority: 10) { $0.article },
         // Fallbacks, so the card always has something useful.
         .init(id: "calibrating", title: "Getting to know you", body: "Wear the band to sleep tonight. Recovery becomes fully personal after 3 nights.", priority: 5) {
             !$0.baselineReady ? "" : nil },
@@ -188,8 +221,10 @@ enum DailyInsights {
         if cards.isEmpty, gone.isEmpty, let fallback = firing.filter({ $0.0.priority <= 5 }).max(by: { $0.0.priority < $1.0.priority }) {
             cards = [fallback]
         }
-        cards.removeAll { gone.contains($0.0.id) }
+        if cards.count > 3 { cards.removeAll { $0.0.id == "article" } }
+        // Five a day: clearing them mustn't bring up a sixth after "You're all set."
         cards = Array(cards.prefix(5))
+        cards.removeAll { gone.contains($0.0.id) }
         // The card on top counts as shown today. Write only on a change: a write on every
         // render woke @AppStorage views and looped Today's body.
         if let top = cards.first, history[top.0.id] != day {
@@ -216,7 +251,8 @@ enum DailyInsights {
 
     /// Reads the app's state into a context.
     @MainActor
-    static func context(water: [Date: Double], waterGoal: Double, proteinToday: Double, proteinGoal: Double) -> InsightContext {
+    static func context(water: [Date: Double], waterGoal: Double, proteinToday: Double, proteinGoal: Double,
+                        vitals: (inRange: Int, total: Int)? = nil) -> InsightContext {
         let ins = BandInsights.shared
         let ach = Achievements.shared
         var c = InsightContext()
@@ -248,10 +284,9 @@ enum DailyInsights {
         let past = ins.week.dropLast()
         c.strainMax = BandStore.shared.days().filter { !Fmt.calendar.isDateInToday($0.day) }.compactMap(\.strain).max()
         c.lowStrainDays = past.suffix(3).count == 3 && past.suffix(3).allSatisfy { ($0.strain ?? 0) < 6 && $0.strain != nil } ? 3 : 0
-        if let z = ins.strain?.zoneMinutes, z.count >= 5 {
-            c.weekZone13 = z[0] + z[1] + z[2]
-            c.weekZone45 = z[3] + z[4]
-        }
+        // The last 7 days, as Home's weekly zone rows show them (it used to be today only).
+        c.weekZone13 = ZoneLog.week([0, 1, 2])
+        c.weekZone45 = ZoneLog.week([3, 4])
         c.steps = ins.steps
         if let s = ins.stress {
             c.stressLatest = s.latest?.value
@@ -271,7 +306,29 @@ enum DailyInsights {
         c.proteinToday = proteinToday
         c.proteinGoal = proteinGoal
         c.ramadan = RamadanSchedule.isActive(now: .now)
+        // Same numbers as Home's Sleep debt row, last night's against the night before's.
+        let need = UserDefaults.standard.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8
+        if ins.night != nil, ins.monthNights.count >= 2 {
+            c.debtHours = SleepDebt.hours(nights: ins.monthNights, needHours: need, count: 1)
+            c.debtDropMin = (SleepDebt.hours(nights: Array(earlier), needHours: need, count: 1) - c.debtHours) * 60
+        }
+        if ins.baseline.isReady, let b = ins.baseline.lnRMSSD, let v = ins.night?.rmssd, v > 0 { c.hrvLow = log(v) < b.mean - 1.5 * b.sd }
+        c.ageReady = HealthspanModel.shared.age != nil
+        if let v = vitals { c.vitalsNormal = v.total >= 4 && v.inRange == v.total }
+        let yesterday = Fmt.calendar.date(byAdding: .day, value: -1, to: Fmt.calendar.startOfDay(for: .now)) ?? .now
+        c.journalMissing = JournalStore.shared.days[yesterday] == nil
+        if let b = BandHub.ble.battery, b <= 25, BandHub.ble.charging != true { c.batteryLow = Int(b) }
+        c.hour = Fmt.calendar.component(.hour, from: .now)
+        c.article = todaysArticle.map { tr($0.title) }
         return c
+    }
+
+    /// A different article each day.
+    static var todaysArticle: ReadMore.Item? {
+        let all = ReadMore.topics.prefix(4).flatMap(\.items)
+        guard !all.isEmpty else { return nil }
+        let day = Fmt.calendar.dateComponents([.day], from: Date(timeIntervalSince1970: 0), to: .now).day ?? 0
+        return all[day * 7 % all.count]
     }
 
     /// Minutes after 6 PM, so 11 PM and 1 AM compare correctly.
@@ -291,118 +348,8 @@ enum StreakMilestones {
     static let celebratedKey = "streak.celebrated"
 }
 
-/// The cards under the rings: today's insights stacked, the next ones peeking out below.
-/// The check or a sideways swipe removes the top card; when the last one goes, the tiles
-/// under it move up into its place.
-struct InsightStack: View {
-    let cards: [(DailyInsight, String)]
-    /// Pull to refresh in progress: the capsule spins (WHOOP's W with a turning arc).
-    var refreshing = false
-    let dismiss: (String) -> Void
-    @State private var dx: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if let top = cards.first {
-            VStack(spacing: 0) {
-                // WHOOP: the count is the cards left, this one included (1 = the last, no stack below).
-                InsightCard(insight: top.0, arg: top.1, remaining: cards.count, refreshing: refreshing) { fly(top.0.id, direction: 1) }
-                    .id(top.0.id)
-                    .offset(x: dx)
-                    .rotationEffect(.degrees(reduceMotion ? 0 : Double(dx / 45)), anchor: .bottom)
-                    .opacity(1 - min(0.6, abs(dx) / 500))
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 18)
-                            .onChanged { v in
-                                guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                                dx = v.translation.width
-                            }
-                            .onEnded { v in
-                                let far = abs(v.translation.width) > 100 || abs(v.predictedEndTranslation.width) > 260
-                                if far && abs(v.translation.width) > abs(v.translation.height) {
-                                    fly(top.0.id, direction: v.translation.width > 0 ? 1 : -1)
-                                } else {
-                                    withAnimation(.spring(duration: 0.3)) { dx = 0 }
-                                }
-                            }
-                    )
-                    .zIndex(1)
-                    .accessibilityAction(named: Text("Dismiss")) { fly(top.0.id, direction: 1) }
-                // The next cards' edges, like a stack of notifications.
-                ForEach(1..<min(cards.count, 3), id: \.self) { i in
-                    UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12, style: .continuous)
-                        .fill(Palette.cardBottom.opacity(i == 1 ? 0.75 : 0.45))
-                        .frame(height: 7)
-                        .padding(.horizontal, CGFloat(i) * 12)
-                        .accessibilityHidden(true)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityHint(cards.count > 1 ? tr("%lld more insights after this one", cards.count - 1) : "")
-        }
-    }
-
-    /// Slides the top card off, then removes it; the next card (or the tiles) move up.
-    private func fly(_ id: String, direction: CGFloat) {
-        withAnimation(.easeIn(duration: reduceMotion ? 0.01 : 0.2)) { dx = direction * 520 } completion: {
-            dismiss(id)
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { dx = 0 }
-        }
-    }
-}
-
-/// One insight: title, body and a check that marks it read and removes it.
-struct InsightCard: View {
-    let insight: DailyInsight
-    let arg: String
-    /// Cards left in the stack, this one included.
-    var remaining = 1
-    var refreshing = false
-    let done: () -> Void
-    @AppStorage(DailyInsights.readKey) private var readCount = 0
-
-    var body: some View {
-        let (title, body) = insight.text(arg)
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.w(17, .semibold)).foregroundStyle(.wText)
-                Text(body).font(.w(15)).foregroundStyle(.wBody).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Button {
-                readCount += 1
-                done()
-            } label: {
-                VStack(spacing: 6) {
-                    if refreshing {
-                        ZStack {
-                            WateenMarkView(size: 13)
-                            RefreshArc()
-                        }
-                        .frame(width: 22, height: 22)
-                    } else {
-                        Image(systemName: "checkmark").font(.w(16, .bold))
-                    }
-                    Text("\(remaining)".displayDigits).font(.w(13, .semibold))
-                }
-                .foregroundStyle(Palette.textPrimary)
-                .frame(width: 38, height: 58)
-                .background(Palette.textPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(tr("Mark as read"))
-            .accessibilityValue(tr("%lld left", remaining))
-            .sensoryFeedback(.success, trigger: readCount)
-        }
-        .padding(16)
-        .background(WCardFill(), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .contain)
-    }
-}
-
 /// A short arc turning round the Wateen mark while Home refreshes.
-private struct RefreshArc: View {
+struct RefreshArc: View {
     @State private var turn = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {

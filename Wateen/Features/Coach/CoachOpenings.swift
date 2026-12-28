@@ -109,7 +109,9 @@ final class CoachOpenings: ObservableObject {
             return "coach.opening.v3.\(page.rawValue).\(Fmt.calendar.startOfDay(for: .now).timeIntervalSince1970)"
                 + (past.map { ".day\($0.label.timeIntervalSince1970)" } ?? "")
         case .outlook: return "outlook.v2.today.\(Int(BandInsights.shared.dayLabel.timeIntervalSince1970))"
-        case .review: return "outlook.v2.review.\(Int((past?.label ?? .now).timeIntervalSince1970))"
+        // Tonight's look back is kept apart from the full day's, opened later from the day pager.
+        case .review: return past.map { "outlook.v2.review.\(Int($0.label.timeIntervalSince1970))" }
+            ?? "outlook.v2.review.tonight.\(Int(BandInsights.shared.dayLabel.timeIntervalSince1970))"
         }
     }
 
@@ -121,7 +123,7 @@ final class CoachOpenings: ObservableObject {
     }
 
     static func ask(_ opening: CoachOpening, page: CoachPage, past: PastDay?) -> String {
-        let lang = AppLanguage.isArabic ? "Saudi Arabic, with Western digits (0-9)" : "English"
+        let lang = AppLanguage.isArabic ? "simple Modern Standard Arabic, with Western digits (0-9)" : "English"
         let first = (UserDefaults.standard.string(forKey: SettingsKey.name) ?? "").split(separator: " ").first.map(String.init) ?? ""
         let name = first.isEmpty ? "" : " and their first name (\(first))"
         switch opening {
@@ -141,9 +143,10 @@ final class CoachOpenings: ObservableObject {
             Use only numbers that are in your context; never make one up.
             """
         case .review:
+            let about = past.map { "this earlier day, using only these stored numbers:\n\($0.facts)" }
+                ?? "today, which is ending, using only today's numbers in your context; never make one up. Close with one sentence on winding down for tonight's sleep."
             return """
-            Write a short Day In Review of this earlier day, using only these stored numbers:
-            \(past?.facts ?? "")
+            Write a short Day In Review of \(about)
             Reply in \(lang), in Markdown, in exactly this shape:
             # A short headline with one fitting emoji
             One paragraph of two or three sentences on how the day went, with the key numbers in **bold**.

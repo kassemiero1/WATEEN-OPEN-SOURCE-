@@ -8,6 +8,8 @@ import WateenCore
 // the Keychain; nothing passes through any Wateen server (there isn't one).
 
 struct AIConnectPanel: View {
+    /// Setup shows the same panel in its own look, as a card with a note under it.
+    var setup = false
     @AppStorage(SettingsKey.aiConnected) private var connected = false
     @Environment(\.openURL) private var openURL
 
@@ -23,9 +25,32 @@ struct AIConnectPanel: View {
     enum Status: Equatable { case ok, failed(String) }
 
     var body: some View {
+        if setup {
+            controls
+                .setupCard()
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(CategoryGradient.diagonal(CategoryGradient.ai), lineWidth: 1.5)
+                }
+            Text(privacy).setupNote()
+        } else {
+            controls
+        }
+    }
+
+    private var privacy: String {
+        tr("Your key is stored in this iPhone's Keychain and only sent to %@. Coach sends your logged numbers with each question; you pay the provider for what you use.", provider == .compatible ? tr("the address above") : provider.company)
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             // Provider
-            HStack(spacing: Spacing.xs) {
+            if setup {
+                VStack(alignment: .leading, spacing: 11) {
+                    Text(verbatim: tr("Provider")).homeCaps(12)
+                    SetupChoices(options: AIProvider.allCases, selected: provider, title: { tr($0.title) }, pick: select)
+                }
+            } else { HStack(spacing: Spacing.xs) {
                 ForEach(AIProvider.allCases) { p in
                     Button { select(p) } label: {
                         VStack(spacing: 4) {
@@ -42,7 +67,7 @@ struct AIConnectPanel: View {
                     .accessibilityAddTraits(provider == p ? .isSelected : [])
                 }
             }
-            .sensoryFeedback(.selection, trigger: provider)
+            .sensoryFeedback(.selection, trigger: provider) }
 
             VStack(alignment: .leading, spacing: Spacing.s) {
                 if provider == .compatible {
@@ -105,15 +130,11 @@ struct AIConnectPanel: View {
                 .foregroundStyle(.wBrand)
             }
 
-            Button { Task { await test() } } label: {
-                HStack {
-                    if testing { ProgressView().tint(Palette.onInk) }
-                    Text(tr(testing ? "Testing…" : (connected && status == nil ? "Test again" : "Test and connect")))
-                }
-                .frame(maxWidth: .infinity)
+            if setup {
+                testButton.buttonStyle(SetupButtonStyle(filled: false, height: 46)).disabled(testing)
+            } else {
+                testButton.buttonStyle(.wPrimary).disabled(testing)
             }
-            .buttonStyle(.wPrimary)
-            .disabled(testing)
 
             Group {
                 switch status {
@@ -143,21 +164,33 @@ struct AIConnectPanel: View {
                 .font(.w(.footnote, .semibold))
             }
 
-            Text(tr("Your key is stored in this iPhone's Keychain and only sent to %@. Coach sends your logged numbers with each question; you pay the provider for what you use.", provider == .compatible ? tr("the address above") : provider.company))
-                .font(.w(.caption)).foregroundStyle(.wText3)
-                .fixedSize(horizontal: false, vertical: true)
+            if !setup {
+                Text(privacy)
+                    .font(.w(.caption)).foregroundStyle(.wText3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .animation(.snappy, value: status)
         .animation(.snappy, value: provider)
     }
 
+    private var testButton: some View {
+        Button { Task { await test() } } label: {
+            HStack {
+                if testing { ProgressView().tint(setup ? Palette.textPrimary : Palette.onInk) }
+                Text(tr(testing ? "Testing…" : (connected && status == nil ? "Test again" : "Test and connect")))
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
     private func field<C: View>(_ label: String, @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(tr(label)).capsLabel()
+        VStack(alignment: .leading, spacing: setup ? 9 : 4) {
+            if setup { Text(verbatim: tr(label)).homeCaps(12) } else { Text(tr(label)).capsLabel() }
             content()
                 .padding(.horizontal, Spacing.s)
                 .frame(minHeight: 44)
-                .background(.wRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(setup ? SetupLook.well : Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

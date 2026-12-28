@@ -164,7 +164,7 @@ enum ClaudeExport {
         iso.timeZone = .current
         return Payload(generatedAt: iso.string(from: now), timeZone: TimeZone.current.identifier,
                        appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
-                       replyLanguage: AppLanguage.isArabic ? "Saudi Arabic dialect" : "English",
+                       replyLanguage: AppLanguage.isArabic ? "Simple Modern Standard Arabic" : "English",
                        profile: profile(), baseline: baseline, days: out)
     }
 
@@ -180,7 +180,7 @@ enum ClaudeExport {
         let name = (d.string(forKey: SettingsKey.name) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var lines: [String] = []
         if !name.isEmpty { lines.append("Name: \(name)") }
-        lines.append("\(sex == .unset ? "Sex not set" : (sex == .woman ? "Female" : "Male")), age \(SettingsKey.age), \(Int(height)) cm, \(Int(weight)) kg, lives in Saudi Arabia")
+        lines.append("\(sex == .unset ? "Sex not set" : (sex == .woman ? "Female" : "Male")), age \(SettingsKey.age), \(Int(height)) cm, \(Int(weight)) kg")
         lines.append("Goals: \(Int(kcal)) kcal, \(Int(protein)) g protein, \(Int(water)) ml water, \(String(format: "%g", sleep)) h sleep a night")
         return lines
     }

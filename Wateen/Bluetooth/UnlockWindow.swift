@@ -26,6 +26,11 @@ enum UnlockWindow {
         membershipStart.flatMap { Fmt.calendar.date(byAdding: .day, value: membershipDays, to: $0) }
     }
 
+    /// History came through in the last three days: silence means nothing new, not a lock.
+    static func recentlyUnlocked(now: Date = .now) -> Bool {
+        lastUnlocked.map { now.timeIntervalSince($0) < 3 * 86400 } ?? false
+    }
+
     static func sawUnlocked(now: Date = .now) {
         // A new window starts if the last one is long gone.
         if firstUnlocked == nil || (lastUnlocked.map { now.timeIntervalSince($0) > 60 * 86400 } ?? true) {

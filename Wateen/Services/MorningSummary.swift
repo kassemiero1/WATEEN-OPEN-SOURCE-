@@ -1,6 +1,5 @@
 import Foundation
 import UserNotifications
-import WidgetKit
 import WateenCore
 
 /// The latest scores in one small record, for Siri and Shortcuts, and the
@@ -32,15 +31,11 @@ enum MorningSummary {
                        asleepMinutes: night?.asleepMinutes, hrv: night?.rmssd, restingHR: night?.restingHR,
                        strain: strain?.strain, notScored: night?.lowQuality ?? false)
         if let night, let recovery { notifyIfNew(night: night, recovery: recovery) }
-        // Insights refresh every few seconds while the band streams. Write the record and
-        // reload the widget only when a number changed, not on every refresh.
+        // Insights refresh every few seconds while the band streams. Write the record only when a number changed, not on every refresh.
         if let old = latest, old.recovery == r.recovery, old.level == r.level, old.asleepMinutes == r.asleepMinutes,
            old.hrv == r.hrv, old.restingHR == r.restingHR, old.strain == r.strain, old.notScored == r.notScored,
            Fmt.calendar.isDate(old.date, inSameDayAs: r.date) { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(r), forKey: key)
-        BodySnapshot(date: r.date, recovery: r.recovery, asleepMinutes: r.asleepMinutes, strain: r.strain,
-                     hrv: r.hrv, restingHR: r.restingHR, notScored: r.notScored).save()
-        WidgetCenter.shared.reloadTimelines(ofKind: "WateenBody")
     }
 
     /// One notification per day, only for a night Wateen measured this morning.

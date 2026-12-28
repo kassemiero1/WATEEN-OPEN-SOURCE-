@@ -1,17 +1,16 @@
 import SwiftUI
 import AVFoundation
 
-/// "Pair your band": five pages on an always-dark stage, like Apple's product
-/// setup cards. Each page has a looping clip over its own matched gradient so the
-/// clip edge disappears, and the next button's ring fills before it can be tapped.
-/// Clips are optional bundle resources (Resources/Pairing); without them each page
-/// shows a drawn stand-in over the same gradient.
+/// "Pair your band": five pages, all white in light mode and all black in dark mode. Each clip comes in both, on the page's own colour, so it has no edge.
+/// Tapping a band on the last page pairs it. Clips are optional bundle resources
+/// (Resources/Pairing); without them each page shows a drawn stand-in.
 struct PairingFlow: View {
     var onBack: () -> Void
     var onSkip: () -> Void
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var page: Int = {
         #if DEBUG
         if let p = UITestHook.arg("page").flatMap(Int.init) { return p }
@@ -19,165 +18,133 @@ struct PairingFlow: View {
         return 0
     }()
     @State private var forward = true
-    @State private var fill: CGFloat = 0
-    @State private var ready = false
     @State private var help: Help?
-    @State private var chosen: UUID?
     @ObservedObject private var band = BandHub.ble
 
     struct Page {
         let title: String
         let body: String
         let button: String
-        let link: String?
+        let link: Help?
         let media: String
-        let top: CGFloat, height: CGFloat
-        let stops: [(UInt32, CGFloat)]
-        let fadeTop: Bool
+        /// The clip's height over its width.
+        let aspect: CGFloat
         let symbol: String
     }
 
     enum Help: String, Identifiable {
         case fit, light
         var id: String { rawValue }
+        var question: String { self == .fit ? "Need help?" : "Not seeing the blue light?" }
     }
 
     static let pages: [Page] = [
         Page(title: "Unbox your band",
              body: "Have the sensor, the strap and the charger ready. The charger wakes the sensor up the first time.",
-             button: "Get started", link: nil, media: "unbox.jpg", top: 129, height: 456,
-             stops: [(0x283036, 0), (0x1F282D, 129), (0x1E2326, 175), (0x14171C, 357), (0x13171A, 585)],
-             fadeTop: true, symbol: "shippingbox"),
+             button: "Get started", link: nil, media: "unbox.jpg", aspect: 912 / 786, symbol: "shippingbox"),
         Page(title: "Put it on",
              body: "Slide the band on so it feels snug but comfortable. Adjust it by opening the clasp and pulling the loose end.",
-             button: "Next", link: "Need help?", media: "puton.mp4", top: 98, height: 456,
-             stops: [(0x283036, 0), (0x1E242A, 98), (0x1A2026, 144), (0x161A1E, 235), (0x13171B, 372), (0x12161A, 554)],
-             fadeTop: true, symbol: "applewatch.side.right"),
+             button: "Next", link: .fit, media: "puton.mp4", aspect: 912 / 786, symbol: "applewatch.side.right"),
         Page(title: "Wake it up",
              body: "Slide the charger onto the sensor to wake it and start pairing.",
-             button: "Next", link: nil, media: "wake.mp4", top: 49, height: 505,
-             stops: [(0x262C32, 0), (0x21272D, 49), (0x1E242A, 99), (0x191D21, 200), (0x13171B, 352), (0x12161A, 553)],
-             fadeTop: true, symbol: "bolt.fill"),
+             button: "Next", link: nil, media: "wake.mp4", aspect: 1010 / 786, symbol: "bolt.fill"),
         Page(title: "Check for pairing mode",
              body: "A blinking blue light on the side of the sensor means it is ready to pair with Wateen.",
-             button: "Start pairing", link: "Not seeing the blue light?", media: "pairing.mp4", top: 49, height: 505,
-             stops: [(0x262D33, 0), (0x22282E, 49), (0x1E242A, 99), (0x171D21, 200), (0x13171B, 352), (0x12161A, 553)],
-             fadeTop: true, symbol: "light.beacon.max.fill"),
+             button: "Start pairing", link: .light, media: "pairing.mp4", aspect: 1010 / 786, symbol: "light.beacon.max.fill"),
         Page(title: "Select your band",
              body: "If more than one band shows up, match the serial number on the side of your sensor.",
-             button: "Pair", link: nil, media: "select.mp4", top: 196, height: 358,
-             stops: [(0x283036, 0), (0x21252B, 196), (0x1B2127, 231), (0x171D21, 303), (0x13171B, 410), (0x101114, 554)],
-             fadeTop: false, symbol: "dot.radiowaves.left.and.right"),
+             button: "Continue", link: .light, media: "select.mp4", aspect: 716 / 786, symbol: "dot.radiowaves.left.and.right"),
     ]
 
     private var current: Page { Self.pages[page] }
+    private var last: Bool { page == Self.pages.count - 1 }
 
     var body: some View {
-        GeometryReader { geo in
-            let top = geo.safeAreaInsets.top, bottom = geo.safeAreaInsets.bottom
-            let w = geo.size.width, h = geo.size.height + top + bottom
-            let k = w / 393
-            ZStack(alignment: .topLeading) {
-                stage(current, width: w, k: k)
-                    .frame(width: w, height: h, alignment: .top)
-                    .id(page)
-                    .transition(.opacity.animation(.easeInOut(duration: 0.6)))
-
-                copy(k: h / 852)
-                    .frame(width: w)
-                    .offset(y: 572 * h / 852)
-
-                topRow
-                    .frame(width: w)
-                    .offset(y: max(top, 20) + 4)
-
-                bottomRow
-                    .padding(.horizontal, 24)
-                    .frame(width: w, height: 64)
-                    .offset(y: h - max(bottom, 16) - 24 - 64)
+        VStack(spacing: 0) {
+            SetupTop(step: OnboardingView.Step.band.rawValue, steps: OnboardingView.Step.done.rawValue - 1) { back() }
+            ZStack {
+                SetupPage(title: current.title, subtitle: current.body) {
+                    stage(current)
+                    if last { bands }
+                    if let link = current.link {
+                        Button { help = link } label: {
+                            Text(verbatim: tr(link.question)).font(.w(14, .medium)).foregroundStyle(Palette.activity)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .id(page)
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
             }
-            .frame(width: w, height: h, alignment: .topLeading)
-            .ignoresSafeArea()
+            .frame(maxHeight: .infinity)
+            bottomRow
+                .padding(.horizontal, Spacing.gutter)
+                .padding(.bottom, 10)
         }
-        .background(Color(hex: 0x13171A).ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
-        .task(id: page) { await runRing() }
+        .background { Color(light: 0xFFFFFF, dark: 0x000000).ignoresSafeArea() }
+        .sensoryFeedback(.selection, trigger: page)
+        .onAppear { if last { band.startScanning() } }
         .onChange(of: page) {
-            if page == Self.pages.count - 1 { band.startScanning() } else if band.phase == .scanning { band.stopScanning() }
+            if last { band.startScanning() } else if band.phase == .scanning { band.stopScanning() }
         }
         .sheet(item: $help) { HelpSheet(kind: $0) }
     }
 
-    // MARK: Stage (gradient + media, one layer)
+    // MARK: The band
 
-    private func stage(_ p: Page, width w: CGFloat, k: CGFloat) -> some View {
-        ZStack(alignment: .top) {
-            LinearGradient(stops: p.stops.map { .init(color: Color(hex: $0.0), location: min(1, $0.1 / 852)) },
-                           startPoint: .top, endPoint: .bottom)
-            PairingMedia(name: p.media, symbol: p.symbol, still: reduceMotion)
-                .frame(width: w, height: p.height * k)
-                .clipped()
-                .mask {
-                    LinearGradient(stops: [
-                        .init(color: p.fadeTop ? .clear : .black, location: 0),
-                        .init(color: .black, location: p.fadeTop ? 0.06 : 0),
-                        .init(color: .black, location: p.fadeTop ? 0.90 : 0.88),
-                        .init(color: .clear, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
+    private func stage(_ p: Page) -> some View {
+        // The last clip is cut close, so it gets a little room above and below.
+        let above: CGFloat = p.media == "select.mp4" ? 14 : 0
+        let name = p.media.replacingOccurrences(of: ".", with: scheme == .dark ? "-dark." : "-light.")
+        return PairingMedia(name: name, symbol: p.symbol, still: reduceMotion)
+            .id(name)
+            .aspectRatio(1 / p.aspect, contentMode: .fit)
+            .frame(maxWidth: 420)
+            .padding(.top, above)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: Bands nearby
+
+    private var bands: some View {
+        VStack(spacing: 0) {
+            if band.found.isEmpty && band.isPaired {
+                // A connected band doesn't advertise, so it would never be "found" again.
+                bandRow("Already paired", "Your band is set up.") {
+                    Image(systemName: "checkmark").font(.w(14, .bold)).foregroundStyle(Palette.recovery)
                 }
-                .modifier(Settle(active: !reduceMotion))
-                .offset(y: p.top * k)
-        }
-    }
-
-    // MARK: Copy
-
-    private func copy(k: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(tr(current.title))
-                .font(.w(28, .bold))
-                .tracking(-0.56)
-                .foregroundStyle(.wText)
-                .accessibilityAddTraits(.isHeader)
-            Text(tr(current.body))
-                .font(.w(16))
-                .lineSpacing(16 * 0.45 - 4)
-                .foregroundStyle(.wText2)
-                .fixedSize(horizontal: false, vertical: true)
-            if let link = current.link {
-                Button(tr(link)) { help = page == 1 ? .fit : .light }
-                    .font(.w(14, .semibold))
-                    .foregroundStyle(Color(hex: 0x6FB4FF))
-                    .frame(minHeight: 44)
-            }
-            if page == 4 { foundRow.padding(.top, 4) }
-        }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .id(page)
-        .transition(reduceMotion ? .opacity : .asymmetric(
-            insertion: .offset(x: forward ? 24 : -24).combined(with: .opacity),
-            removal: .opacity))
-    }
-
-    @ViewBuilder private var foundRow: some View {
-        if band.found.isEmpty && band.isPaired {
-            // A connected band doesn't advertise, so it would never be "found" again.
-            bandRow(title: "Already paired", detail: "Your band is set up. Tap the arrow to continue.", trailing: "Paired", selected: true)
-        } else if band.found.isEmpty {
-            bandRow(title: "Looking for your band…",
-                    detail: bluetoothNote ?? "Keep it close, with the blue light blinking", trailing: nil, selected: false)
-        } else {
-            VStack(spacing: 8) {
-                ForEach(band.found.prefix(3)) { f in
-                    Button { chosen = f.id } label: {
-                        bandRow(title: f.name, detail: band.found.count > 1 ? "Tap to choose this band" : "Ready to pair",
-                                trailing: "Found", selected: (chosen ?? band.found.first?.id) == f.id)
+            } else if band.found.isEmpty {
+                bandRow("Looking for your band…", bluetoothNote ?? "Keep it close, with the blue light blinking") {
+                    if bluetoothNote == nil { ProgressView() }
+                }
+            } else {
+                ForEach(Array(band.found.prefix(3).enumerated()), id: \.element.id) { i, f in
+                    if i > 0 { Divider().overlay(.wSeparator) }
+                    Button { band.connect(id: f.id); onFinish() } label: {
+                        bandRow(f.name, "Tap to choose this band", ownTitle: true) {
+                            Image(systemName: "chevron.forward").font(.w(14, .semibold)).foregroundStyle(.wText2)
+                        }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .background(Color(light: 0xF1F3F4, dark: 0x1B1D1F), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+    }
+
+    private func bandRow<T: View>(_ title: String, _ detail: String, ownTitle: Bool = false, @ViewBuilder trailing: () -> T) -> some View {
+        HStack(spacing: 8) {
+            SetupRow(symbol: "dot.radiowaves.left.and.right", color: Palette.activity, title: title, detail: detail, ownTitle: ownTitle)
+            trailing()
+        }
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 
     private var bluetoothNote: String? {
@@ -185,194 +152,32 @@ struct PairingFlow: View {
         return nil
     }
 
-    private func bandRow(title: String, detail: String, trailing: String?, selected: Bool) -> some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color(red: 74 / 255, green: 168 / 255, blue: 1).opacity(0.14))
-                .frame(width: 40, height: 40)
-                .overlay { Image(systemName: "dot.radiowaves.right").font(.w(17, .semibold)).foregroundStyle(Color(hex: 0x4AA8FF)) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tr(title)).font(.w(15, .semibold)).foregroundStyle(.wText)
-                Text(tr(detail)).font(.w(13)).foregroundStyle(.wText2)
-            }
-            Spacer(minLength: 0)
-            if let trailing {
-                Text(tr(trailing)).font(.w(13, .semibold)).foregroundStyle(Color(hex: 0x6FB4FF))
-            } else {
-                ProgressView().tint(.wText2)
-            }
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 14)
-        .modifier(GlassCard())
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color(hex: 0x4AA8FF).opacity(selected && band.found.count > 1 ? 0.8 : 0), lineWidth: 1.5)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    // MARK: Top and bottom rows
-
-    private var topRow: some View {
-        HStack {
-            Button { back() } label: {
-                Image(systemName: "chevron.backward")
-                    .font(.w(17, .semibold))
-                    .foregroundStyle(.wText)
-                    .frame(width: 44, height: 44)
-                    .modifier(GlassCircle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-            Spacer()
-            Button("Pair later") { band.stopScanning(); onSkip() }
-                .font(.w(15, .semibold))
-                .foregroundStyle(.wText2)
-                .frame(minHeight: 44)
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 20)
-    }
+    // MARK: Buttons
 
     private var bottomRow: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(Self.pages.indices, id: \.self) { i in
-                    Capsule()
-                        .fill(i == page ? Color.wText : Color.wText.opacity(0.28))
-                        .frame(width: i == page ? 18 : 6, height: 6)
-                }
+        HStack(spacing: 12) {
+            if !(last && band.found.isEmpty && band.isPaired) {
+                Button { band.stopScanning(); onSkip() } label: { Text(verbatim: tr("Pair later")) }
+                    .buttonStyle(SetupButtonStyle(filled: false))
+                    .frame(maxWidth: last ? .infinity : 128)
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: page)
-            .accessibilityElement()
-            .accessibilityLabel("Page \(page + 1) of \(Self.pages.count)")
-            Spacer()
-            Text(tr(current.button).uppercased())
-                .font(.w(13, .bold))
-                .tracking(1.04)
-                .foregroundStyle(.wText)
-                .opacity(ready ? 1 : 0.45)
-                .contentTransition(.opacity)
-                .accessibilityHidden(true)
-            NextRing(fill: fill, ready: ready && (page < Self.pages.count - 1 || !band.found.isEmpty || band.isPaired)) { next() }
-                .accessibilityLabel(tr(current.button))
+            if !last || (band.found.isEmpty && band.isPaired) {
+                Button { next() } label: { Text(verbatim: tr(current.button)) }
+                    .buttonStyle(SetupButtonStyle())
+            }
         }
-    }
-
-    // MARK: Behaviour
-
-    private func runRing() async {
-        ready = false
-        var t = Transaction(); t.disablesAnimations = true
-        withTransaction(t) { fill = 0 }
-        if reduceMotion { fill = 1; ready = true; return }
-        try? await Task.sleep(for: .milliseconds(400))
-        withAnimation(.linear(duration: 2.4)) { fill = 1 }
-        try? await Task.sleep(for: .milliseconds(2400))
-        guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: 0.35)) { ready = true }
     }
 
     private func next() {
-        guard ready else { return }
-        // Pairing with nothing found would finish as if it worked; "Pair later" is for skipping.
-        if page == Self.pages.count - 1 && band.found.isEmpty && !band.isPaired { return }
-        if page == Self.pages.count - 1 {
-            if let id = chosen ?? band.found.first?.id { band.connect(id: id) } else { band.stopScanning() }
-            onFinish(); return
-        }
+        if last { band.stopScanning(); onFinish(); return }
         forward = true
-        withAnimation(.easeInOut(duration: 0.55)) { page += 1 }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.88)) { page += 1 }
     }
 
     private func back() {
         if page == 0 { onBack(); return }
         forward = false
-        withAnimation(.easeInOut(duration: 0.55)) { page -= 1 }
-    }
-}
-
-/// New media settles from 102.5 % to 100 % over 0.9 s.
-private struct Settle: ViewModifier {
-    let active: Bool
-    @State private var settled = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(active && !settled ? 1.025 : 1)
-            .onAppear {
-                guard active else { return }
-                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.9)) { settled = true }
-            }
-    }
-}
-
-/// 52 pt button inside a 64 pt ring that fills clockwise from 12 o'clock.
-private struct NextRing: View {
-    let fill: CGFloat
-    let ready: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.10), lineWidth: 2.5).frame(width: 64, height: 64)
-                Circle()
-                    .trim(from: 0, to: fill)
-                    .stroke(Color(hex: 0x3C8DFF), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 64, height: 64)
-                    .opacity(ready ? 0 : 1)
-                Circle()
-                    .fill(LinearGradient(colors: [Color(hex: 0x5AB0FF), Color(hex: 0x2F6BEF)],
-                                         startPoint: UnitPoint(x: 0.16, y: 0.13), endPoint: UnitPoint(x: 0.84, y: 0.87)))
-                    .opacity(ready ? 1 : 0)
-                    .frame(width: 52, height: 52)
-                    .shadow(color: Color(red: 47 / 255, green: 107 / 255, blue: 239 / 255).opacity(ready ? 0.35 : 0), radius: 10, y: 8)
-                Circle().strokeBorder(Color.white.opacity(ready ? 0 : 0.28), lineWidth: 1.5).frame(width: 52, height: 52)
-                Image(systemName: "arrow.forward")
-                    .font(.w(18, .semibold))
-                    .foregroundStyle(ready ? Color.white : Color.wText.opacity(0.6))
-            }
-            .frame(width: 64, height: 64)
-            .contentShape(Circle())
-        }
-        .buttonStyle(RingPress())
-        .allowsHitTesting(ready)
-        .sensoryFeedback(.impact(weight: .light), trigger: ready) { _, now in now }
-    }
-}
-
-private struct RingPress: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.92 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
-    }
-}
-
-private struct GlassCircle: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
-        } else {
-            content.background(.ultraThinMaterial, in: Circle())
-                .overlay { Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
-        }
-    }
-}
-
-private struct GlassCard: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.ultraThinMaterial, in: shape)
-                .overlay { shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
-        }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.88)) { page -= 1 }
     }
 }
 
@@ -402,8 +207,7 @@ private struct StandIn: View {
     let symbol: String
     var body: some View {
         ZStack {
-            PairingPulse().frame(height: 220)
-                .opacity(symbol == "dot.radiowaves.left.and.right" || symbol == "light.beacon.max.fill" ? 1 : 0)
+            Color.clear
             Image(systemName: symbol)
                 .font(.w(88, .light))
                 .foregroundStyle(LinearGradient(colors: [Color(hex: 0x9EDCFF), Color(hex: 0x4AA8FF)], startPoint: .top, endPoint: .bottom))
@@ -461,7 +265,6 @@ private struct HelpSheet: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .presentationDetents([.fraction(0.35)])
-        .presentationBackground(Color(hex: 0x1A1B1F))
-        .environment(\.colorScheme, .dark)
+        .presentationBackground(Color(light: 0xFFFFFF, dark: 0x1A1B1F))
     }
 }

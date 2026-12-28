@@ -1,9 +1,6 @@
 import Combine
 import Foundation
 import WateenCore
-#if canImport(AlarmKit)
-import AlarmKit
-#endif
 
 // MARK: - Band alerts
 //
@@ -116,6 +113,7 @@ final class BandAlertCenter: ObservableObject {
     }
 
     private func tick(now: Date = .now) {
+        WakeLoop.shared.tick(now: now)
         let data: Set<BandAlertKind> = [.stress, .strainTarget, .workout]
         if !enabled.isDisjoint(with: data), lastRefresh.map({ now.timeIntervalSince($0) >= 300 }) ?? true {
             lastRefresh = now
@@ -161,8 +159,7 @@ final class BandAlertCenter: ObservableObject {
 
     /// Tonight's bed time and wake, in minutes after midnight (same math as the wind-down reminder).
     static func sleepWindow(now: Date = .now) -> (bed: Int, wake: Int) {
-        let d = UserDefaults.standard
-        let need = SleepGoal.targetHours(need: d.object(forKey: SettingsKey.sleepNeed) as? Double ?? 8)
+        let need = SleepPlanner.targetHours(now: now)
         let wake = SleepPlanner.wakeMinutes(now: now)
         var bed = (wake - Int(need * 60) - 15) % 1440
         if bed < 0 { bed += 1440 }
@@ -242,20 +239,28 @@ final class BandTaps: ObservableObject {
     /// Learned double-tap: stop the band's buzz and any ringing iPhone alarm.
     private func tapped() {
         lastTap = .now
+        // The wake alarm only ends with the check: a tap half asleep doesn't count.
+        if WakeLoop.shared.waking || (PhoneAlarm.checkApplies && Self.phoneAlarmRinging) { return }
         Task {
             await BandBuzzer.stopNow()
             if await Self.stopRingingPhoneAlarm() { await PhoneAlarm.alarmStopped() }
         }
     }
 
+    private static var phoneAlarmRinging: Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) { return AlarmKitBridge.isRinging }
+        #endif
+        return false
+    }
+
     /// Stops a Wateen alarm that is ringing right now. True if one was.
     static func stopRingingPhoneAlarm() async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            let mine = Set(PhoneAlarm.savedIDs() + [PhoneAlarm.followUpID].compactMap { $0 })
-            let ringing = ((try? AlarmManager.shared.alarms) ?? []).filter { $0.state == .alerting && mine.contains($0.id) }
-            for alarm in ringing { try? AlarmManager.shared.stop(id: alarm.id) }
-            return !ringing.isEmpty
+            guard AlarmKitBridge.isRinging else { return false }
+            AlarmKitBridge.stopRinging()
+            return true
         }
         #endif
         return false

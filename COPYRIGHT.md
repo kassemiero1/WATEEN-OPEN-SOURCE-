@@ -12,7 +12,7 @@ This applies to this repository only. Other Wateen repositories have their own t
 
 ## What is Wateen's own
 
-The Swift code, the app icon, the introductory card art (`Tools/intro-art`), the achievement medals (`Tools/badge-art`), the band drawing (`Tools/band-art`) and the text were made for Wateen, with help from AI tools. How copyright applies to AI-assisted work differs between countries and isn't settled.
+The Swift and Kotlin code, the app icon, the introductory card art (`Tools/intro-art`), the achievement medals (`Tools/badge-art`), the band drawing (`Tools/band-art`) and the text were made for Wateen, with help from AI tools. How copyright applies to AI-assisted work differs between countries and isn't settled.
 
 ## Questions for a lawyer
 

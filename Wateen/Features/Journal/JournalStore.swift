@@ -23,28 +23,34 @@ struct Habit: Codable, Hashable, Identifiable {
         Habit(id: "sweets-late", title: "Sweets at night", question: "Did you have sweets or sugary drinks in the evening?", group: .food),
         Habit(id: "shisha", title: "Shisha", question: "Did you smoke shisha?", group: .food, followUp: .time),
         Habit(id: "smoking", title: "Cigarettes", question: "Did you smoke cigarettes or vape?", group: .food, followUp: .count),
+        Habit(id: "alcohol", title: "Alcohol", question: "Did you drink alcohol?", group: .food, followUp: .count),
         Habit(id: "water-goal", title: "Enough water", question: "Did you drink enough water?", group: .food),
-        Habit(id: "fasting", title: "Fasting", question: "Did you fast today?", group: .food),
+        Habit(id: "fasting", title: "Fasting", question: "Did you fast?", group: .food),
         Habit(id: "screens-bed", title: "Phone in bed", question: "Did you use your phone or screen in bed?", group: .sleep),
         Habit(id: "nap", title: "Nap", question: "Did you nap during the day?", group: .sleep, followUp: .time),
         Habit(id: "qiyam", title: "Up at night", question: "Did you wake for Qiyam, suhoor or a late prayer?", group: .sleep),
         Habit(id: "late-sleep", title: "Late night", question: "Did you go to bed after 1 AM?", group: .sleep),
+        Habit(id: "fajr-sleep", title: "Sleep after Fajr", question: "Did you go back to sleep after Fajr?", group: .sleep),
+        Habit(id: "child-woke", title: "Woken by a child", question: "Did a child wake you at night?", group: .sleep),
         Habit(id: "read-bed", title: "Read in bed", question: "Did you read before sleep?", group: .sleep),
         Habit(id: "dark-room", title: "Dark, cool room", question: "Was your bedroom dark and cool?", group: .sleep),
         Habit(id: "late-workout", title: "Late workout", question: "Did you train within 3 hours of bed?", group: .body),
         Habit(id: "outdoors", title: "Time outdoors", question: "Did you spend time outside in daylight?", group: .body),
         Habit(id: "sick", title: "Feeling sick", question: "Did you feel ill or run down?", group: .body),
         Habit(id: "sore", title: "Sore muscles", question: "Were your muscles sore?", group: .body),
+        Habit(id: "joint-pain", title: "Joint or back pain", question: "Did your joints or back hurt?", group: .body),
+        Habit(id: "stretching", title: "Stretching", question: "Did you stretch?", group: .body),
         Habit(id: "headache", title: "Headache", question: "Did you have a headache?", group: .body),
         Habit(id: "medication", title: "Medication", question: "Did you take any medication?", group: .body),
         Habit(id: "supplements", title: "Supplements", question: "Did you take supplements (magnesium, vitamin D…)?", group: .body),
         Habit(id: "sauna", title: "Sauna or hot bath", question: "Did you use a sauna or have a hot bath?", group: .body),
-        Habit(id: "stressful-day", title: "Stressful day", question: "Was today stressful?", group: .mind),
+        Habit(id: "stressful-day", title: "Stressful day", question: "Was it a stressful day?", group: .mind),
         Habit(id: "work-late", title: "Worked late", question: "Did you work late into the evening?", group: .mind),
+        Habit(id: "exams", title: "Studying hard", question: "Did you have an exam or a long study day?", group: .mind),
         Habit(id: "meditation", title: "Breathing or meditation", question: "Did you do breathing or meditation?", group: .mind),
         Habit(id: "social", title: "Time with people", question: "Did you spend good time with family or friends?", group: .mind),
         Habit(id: "gaming", title: "Late gaming", question: "Did you play games late at night?", group: .mind),
-        Habit(id: "travel", title: "Travel", question: "Did you travel today?", group: .life),
+        Habit(id: "travel", title: "Travel", question: "Did you travel?", group: .life),
         Habit(id: "long-drive", title: "Long drive", question: "Did you drive for more than an hour?", group: .life),
         Habit(id: "hot-day", title: "Very hot day", question: "Were you out in strong heat?", group: .life),
         Habit(id: "period", title: "Period", question: "Are you on your period?", group: .body, womenOnly: true),
@@ -146,6 +152,43 @@ final class JournalStore: ObservableObject {
         days[key] = d
         write()
         Achievements.shared.refresh()
+    }
+
+    func toggle(_ id: String) {
+        if let i = selected.firstIndex(of: id) { selected.remove(at: i) } else { selected.append(id) }
+    }
+
+    // MARK: The morning's journal
+
+    static let morningKey = "journal.morning", askedKey = "journal.asked", pickedKey = "journal.picked"
+
+    /// You've chosen habits yourself, or answered some, so what's there stays.
+    var started: Bool {
+        UserDefaults.standard.stringArray(forKey: "journal.habits") != nil || days.values.contains { !$0.answers.isEmpty }
+    }
+
+    /// Whether it opens by itself now, asking about yesterday.
+    func due(now: Date = .now, woke: Date?) -> Bool {
+        let d = UserDefaults.standard, cal = Fmt.calendar
+        guard readable, d.object(forKey: Self.morningKey) as? Bool ?? true, !d.bool(forKey: TodaySection.journalKey) else { return false }
+        let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now))!
+        return MorningJournal.due(now: now, woke: woke, asked: d.object(forKey: Self.askedKey) as? Date,
+                                  answered: !(days[yesterday]?.answers.isEmpty ?? true), started: !days.isEmpty, calendar: cal)
+    }
+    func asked(_ now: Date = .now) { UserDefaults.standard.set(now, forKey: Self.askedKey) }
+
+    /// The habits that suit this person. The region is the phone's own setting; Wateen doesn't look up where you are.
+    var picks: [JournalPicks.Pick] {
+        let d = UserDefaults.standard
+        let woman = (d.string(forKey: SettingsKey.sex) ?? "") == Sex.woman.rawValue
+        let level = ActivityLevel(rawValue: d.string(forKey: SettingsKey.activity) ?? "")
+        return JournalPicks.of(JournalPicks.About(
+            age: SettingsKey.age, woman: woman,
+            region: JournalPicks.region(zone: TimeZone.current.identifier, country: Locale.current.region?.identifier ?? ""),
+            month: Fmt.calendar.component(.month, from: .now),
+            cycle: d.bool(forKey: SettingsKey.featureCycle), ramadan: RamadanSchedule.isActive(),
+            caffeine: d.object(forKey: SettingsKey.featureCaffeine) as? Bool ?? true,
+            active: level == .active || level == .veryActive))
     }
 
     func addCustom(_ title: String) {

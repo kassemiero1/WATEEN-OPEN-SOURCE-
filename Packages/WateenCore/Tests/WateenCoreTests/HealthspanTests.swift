@@ -90,10 +90,16 @@ final class HealthspanTests: XCTestCase {
     func testNeedsEnoughDays() {
         XCTAssertNil(WateenAge.compute(days: days(10), profile: man, asOf: today, calendar: cal).age)
         let r = WateenAge.compute(days: days(30), profile: man, asOf: today, calendar: cal).age
-        XCTAssertNotNil(r); XCTAssertNil(r!.pace)
+        XCTAssertEqual(r!.pace!, 1, accuracy: 1e-9)   // opens with the age; the last 30 days are all there is
+        // Six weeks in, a worse last month already moves it.
+        let six = days(20, rhr: 75, sleep: 5) + days(45).dropFirst(20)
+        XCTAssertGreaterThan(WateenAge.compute(days: six, profile: man, asOf: today, calendar: cal).age!.pace!, 1.1)
+        // Enough history but the band left off lately: no pace.
+        let off = WateenAge.compute(days: Array(days(90).dropFirst(15)), profile: man, asOf: today, calendar: cal).age
+        XCTAssertNotNil(off); XCTAssertNil(off!.pace)
     }
 
     func testRegularity() {
-        XCTAssertEqual(WateenAge.regularity(days(14), calendar: cal)!, 100, accuracy: 0.01)
+        XCTAssertEqual(WateenAge.regularity(days(14))!, 100, accuracy: 0.01)
     }
 }

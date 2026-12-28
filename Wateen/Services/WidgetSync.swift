@@ -31,6 +31,29 @@ enum WidgetSync {
         snapshot.save()
         UserDefaults(suiteName: TodaySnapshot.appGroup)?.set(AppLanguage.isArabic, forKey: "widget.arabic")
         UserDefaults(suiteName: TodaySnapshot.appGroup)?.set(AppDigits.useArabic, forKey: "widget.arabicDigits")
+        body(now: now, reload: false)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The scores for the Overview, Sleep, Recovery, Strain, rings and Wateen Age widgets.
+    @MainActor
+    static func body(now: Date = .now, reload: Bool = true) {
+        // Demo numbers never reach the widgets.
+        guard !DemoMode.isOn else { return }
+        let i = BandInsights.shared
+        guard i.settled else { return }
+        let old = BodySnapshot.load()
+        let target = StrainTarget.range(recovery: i.recovery?.score)
+        // The age is worked out only when its pages open, so the last one stays until then.
+        let result = HealthspanModel.shared.age, revealed = UserDefaults.standard.bool(forKey: AgeReveal.key)
+        let new = BodySnapshot(date: now, recovery: i.recovery?.score, asleepMinutes: i.night?.asleepMinutes, strain: i.strain?.strain,
+                               hrv: i.night?.rmssd, restingHR: i.night?.restingHR, notScored: i.night?.lowQuality ?? false,
+                               sleepScore: SleepNumbers.percent(i), calories: i.burn?.totalKcal, streak: Achievements.shared.streak,
+                               battery: BandHub.ble.battery.map { Int($0.rounded()) },
+                               targetLow: target?.lowerBound, targetHigh: target?.upperBound,
+                               age: revealed ? result?.age ?? old?.age : nil, ageGap: revealed ? result?.gap ?? old?.ageGap : nil)
+        guard new.looksDifferent(from: old, calendar: Fmt.calendar) else { return }
+        new.save()
+        if reload { for kind in ["WateenBody", "WateenSleep", "WateenRecovery", "WateenStrain", "WateenRings", "WateenAge"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) } }
     }
 }

@@ -100,6 +100,19 @@ extension IntakeLogger {
         syncWidget()
     }
 
+    /// A meal changed after it was logged. A drink's caffeine, logged with it, moves along.
+    func replace(_ e: IntakeEntry, name: String, kcal: Double, protein: Double?, carbs: Double?, fat: Double?, at date: Date) {
+        let old = e.date, label = e.label
+        let drinks = (try? context.fetch(FetchDescriptor<IntakeEntry>(predicate: #Predicate { $0.date == old && $0.label == label }))) ?? []
+        delete(e)
+        logMeal(name, kcal: kcal, protein: protein, carbs: carbs, fat: fat, at: date)
+        for d in drinks where d.kind == .caffeine && (date != old || name != label) {
+            let mg = d.amount
+            delete(d)
+            logCaffeine(mg, label: name, at: date)
+        }
+    }
+
     func delete(_ entry: IntakeEntry) {
         HealthSync.delete(entry)
         context.delete(entry)

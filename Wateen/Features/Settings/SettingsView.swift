@@ -15,7 +15,7 @@ struct SettingsForm: View {
 
     @AppStorage(SettingsKey.hijriAdjustment) private var hijriAdjustment = 0
     @AppStorage(SettingsKey.name) private var name = ""
-    @State private var tipsReset = false
+    @State private var introsReset = false
     @AppStorage(SettingsKey.appearance) private var appearance: Appearance = .automatic
     @AppStorage(MorningSummary.notifyKey) private var recoveryReady = false
     @State private var language = AppLanguage.current
@@ -183,8 +183,8 @@ struct SettingsForm: View {
                 SettingsRow(title: "Customise Today", symbol: "rectangle.3.group") { TodayLayoutView() }
                 SettingsRow(title: "Sleep goal and wake times", symbol: "bed.double") { SleepGoalView() }
             }
-            WOutlinedPill(title: tipsReset ? "Page tips will show again" : "Show page tips again") { CoachPage.resetTips(); tipsReset = true }
-                .disabled(tipsReset)
+            WOutlinedPill(title: introsReset ? "Introductions will show again" : "Show introductions again") { IntroSet.showAgain(); introsReset = true }
+                .disabled(introsReset)
             WSettingsGroup(title: "Appearance") {
                 HStack(spacing: 10) {
                     ForEach(Appearance.allCases) { a in

@@ -1,7 +1,7 @@
 import SwiftUI
 import WateenCore
 
-/// First-run setup, in the Atmosphere style: welcome, man or woman, features,
+/// First-run setup, in Home's look (SetupKit): welcome, man or woman, features,
 /// body basics, goals, pair the band. Everything is stored on the iPhone and can
 /// be changed later in Settings, where setup can also be run again.
 struct OnboardingView: View {
@@ -44,83 +44,35 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Palette.background.ignoresSafeArea()
-            AtmosphereGlow(style: glow)
-                .frame(height: 520)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .offset(y: -120)
-                .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.8), value: step)
-
-            VStack(spacing: 0) {
-                if step != .welcome && step != .done { progress.padding(.top, Spacing.s) }
-                ZStack {
-                    if step != .band { content
-                        .id(step)
-                        .transition(reduceMotion ? .opacity : .asymmetric(
-                            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
-                    }
-                }
-                .frame(maxHeight: .infinity)
-                controls
-            }
-            .padding(.horizontal, Spacing.l)
-            .padding(.bottom, Spacing.m)
-            .opacity(step == .band ? 0 : 1)
-
+            PageBackground()
             if step == .band {
                 PairingFlow(onBack: { go(-1) }, onSkip: { go(1) }, onFinish: { go(1) })
                     .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    if step != .welcome && step != .done { SetupTop(step: step.rawValue, steps: Step.done.rawValue - 1) { go(-1) } }
+                    ZStack {
+                        content
+                            .id(step)
+                            .transition(reduceMotion ? .opacity : .asymmetric(
+                                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                    }
+                    .frame(maxHeight: .infinity)
+                    Button { primaryAction() } label: { Text(verbatim: tr(primaryTitle)) }
+                        .buttonStyle(SetupButtonStyle())
+                        .disabled(step == .sex && sex == .unset)
+                        .padding(.horizontal, Spacing.gutter)
+                        .padding(.bottom, 10)
+                }
+                .transition(.opacity)
             }
         }
+        .sensoryFeedback(.selection, trigger: step)
         .interactiveDismissDisabled()
     }
 
-    private var glow: GlowStyle {
-        switch step {
-        case .welcome, .done: .today
-        case .sex, .features: .coach
-        case .body, .goals: .nutrition
-        case .ai: .coach
-        case .health: .sleep
-        case .band: .strain
-        case .whoop: .sleep
-        }
-    }
-
-    // MARK: Progress and controls
-
-    private var progress: some View {
-        HStack(spacing: 6) {
-            ForEach(1..<Step.done.rawValue, id: \.self) { i in
-                Capsule()
-                    .fill(i <= step.rawValue ? AnyShapeStyle(CategoryGradient.horizontal(CategoryGradient.ai)) : AnyShapeStyle(Palette.track))
-                    .frame(height: 4)
-            }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: step)
-        .accessibilityElement()
-        .accessibilityLabel("Step \(step.rawValue) of \(Step.done.rawValue - 1)")
-    }
-
-    private var controls: some View {
-        HStack(spacing: Spacing.s) {
-            if step != .welcome && step != .done {
-                Button { go(-1) } label: {
-                    Image(systemName: "chevron.backward").frame(width: 20)
-                }
-                .buttonStyle(.wSecondary)
-                .accessibilityLabel("Back")
-            }
-            Button { primaryAction() } label: {
-                Text(tr(primaryTitle)).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.wPrimary)
-            .disabled(step == .sex && sex == .unset)
-        }
-        .sensoryFeedback(.selection, trigger: step)
-    }
+    // MARK: Forward and back
 
     private var primaryTitle: String {
         switch step {
@@ -171,30 +123,41 @@ struct OnboardingView: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: Spacing.l) {
-            Spacer()
-            WelcomeLockup()
-            Spacer()
-            LanguageChoice()
-            DigitChoice()
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            SetupLockup()
+            SetupRings(sleep: 0.85, recovery: 0.67, strain: 0.5)
+                .padding(.top, 58)
+                .padding(.horizontal, Spacing.gutter)
+            Spacer(minLength: 0)
+            Spacer(minLength: 0)
+            VStack(spacing: 14) {
+                LanguageChoice()
+                DigitChoice()
+            }
             Text("Everything Wateen measures and works out stays on this iPhone.")
-                .font(.w(.footnote)).foregroundStyle(.wText3)
+                .font(.w(12.5)).lineSpacing(2).foregroundStyle(.wText3)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 42)
+                .padding(.vertical, 16)
         }
-        // Room between the privacy line and the Get started button.
-        .padding(.bottom, Spacing.l)
     }
 
     private var sexStep: some View {
-        stepLayout(title: "About you", subtitle: "This sets your baselines and which features Wateen turns on. You can change it later.") {
-            TextField("Your first name", text: $name)
-                .textContentType(.givenName)
-                .submitLabel(.done)
-                .font(.w(.headline))
-                .padding(.horizontal, Spacing.m)
-                .frame(minHeight: 52)
-                .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            HStack(spacing: Spacing.s) {
+        SetupPage(title: "About you", subtitle: "This sets your baselines and which features Wateen turns on. You can change it later.") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(verbatim: tr("Name")).homeCaps(12).accessibilityHidden(true)
+                TextField("Your first name", text: $name)
+                    .textContentType(.givenName)
+                    .submitLabel(.done)
+                    .font(.w(21, .semibold))
+                    .foregroundStyle(.wText)
+                    .tint(Palette.activity)
+                    .frame(minHeight: 28)
+            }
+            .setupCard()
+            HStack(spacing: 12) {
                 choiceCard(.man, title: "Male", symbol: "figure.stand")
                 choiceCard(.woman, title: "Female", symbol: "figure.stand.dress")
             }
@@ -209,75 +172,64 @@ struct OnboardingView: View {
                 cycle = value == .woman
             }
         } label: {
-            VStack(spacing: Spacing.s) {
-                Image(systemName: symbol)
-                    .font(.w(44, .semibold))
-                    .foregroundStyle(selected ? AnyShapeStyle(CategoryGradient.diagonal(CategoryGradient.ai)) : AnyShapeStyle(Palette.textSecondary))
-                    .symbolEffect(.bounce, value: selected)
-                Text(tr(title)).font(.w(.headline)).foregroundStyle(.wText)
+            VStack(spacing: 18) {
+                Image(systemName: symbol).font(.w(52)).foregroundStyle(.wText).frame(height: 58)
+                Text(verbatim: tr(title)).homeCaps(12)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.xl)
-            .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 164)
+            .background(WCardFill(), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(selected ? AnyShapeStyle(CategoryGradient.diagonal(CategoryGradient.ai)) : AnyShapeStyle(Color.clear), lineWidth: 2)
+                    .strokeBorder(selected ? Palette.ink : .clear, lineWidth: 2)
             }
-            .scaleEffect(selected && !reduceMotion ? 1.03 : 1)
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark").font(.w(10, .bold)).foregroundStyle(.wOnInk)
+                        .frame(width: 20, height: 20).background(.wInk, in: Circle())
+                        .padding(12)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: tr(title)))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var featuresStep: some View {
-        stepLayout(title: "Your features", subtitle: sex == .woman
-                   ? "Picked for you. Cycle tracking uses your skin temperature and resting heart rate once the band is on."
-                   : "Picked for you. Turn on or off anything you like.") {
+        SetupPage(title: "Your features", subtitle: sex == .woman
+                  ? "Picked for you. Cycle tracking uses your skin temperature and resting heart rate once the band is on."
+                  : "Picked for you. Turn on or off anything you like.") {
             VStack(spacing: 0) {
-                featureRow("Recovery, sleep and strain", "From your band", symbol: "heart.fill", color: Palette.recovery, isOn: .constant(true), locked: true)
-                Divider().overlay(.wSeparator)
+                featureRow("Recovery, sleep and strain", "From your band", symbol: "heart", color: Palette.recovery, isOn: .constant(true), locked: true)
                 if sex == .woman {
-                    featureRow("Cycle tracking", "Phases, and how they shift your recovery", symbol: "circle.circle", color: Palette.sleep, isOn: $cycle)
                     Divider().overlay(.wSeparator)
+                    featureRow("Cycle tracking", "Phases, and how they shift your recovery", symbol: "circle.circle", color: Palette.sleep, isOn: $cycle)
                 }
-                featureRow("Caffeine", "How much is still active, and when it's sleep-safe", symbol: "cup.and.saucer.fill", color: Palette.nutrition, isOn: $caffeine)
                 Divider().overlay(.wSeparator)
-                featureRow("Hijri date", "Shown next to today's date", symbol: "moon.stars.fill", color: Palette.ai, isOn: $hijri)
+                featureRow("Caffeine", "How much is still active, and when it's sleep-safe", symbol: "cup.and.saucer", color: Palette.nutrition, isOn: $caffeine)
                 Divider().overlay(.wSeparator)
-                featureRow("Ramadan mode", "Fasting timer and hydration plan during Ramadan", symbol: "moon.haze.fill", color: Palette.ai,
+                featureRow("Hijri date", "Shown next to today's date", symbol: "moon.stars", color: Palette.ai, isOn: $hijri)
+                Divider().overlay(.wSeparator)
+                featureRow("Ramadan mode", "Fasting timer and hydration plan during Ramadan", symbol: "sunset", color: Palette.heartRate,
                            isOn: Binding(get: { ramadanMode != .off }, set: { ramadanMode = $0 ? .automatic : .off }))
             }
-            .padding(.horizontal, Spacing.m)
-            .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .setupCard(16, 4)
         }
     }
 
     private func featureRow(_ title: String, _ detail: String, symbol: String, color: Color, isOn: Binding<Bool>, locked: Bool = false) -> some View {
-        Toggle(isOn: isOn) {
-            HStack(spacing: Spacing.s) {
-                Image(systemName: symbol).foregroundStyle(color).frame(width: 28).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr(title)).font(.w(.subheadline, .semibold)).foregroundStyle(.wText)
-                    Text(tr(detail)).font(.w(.caption)).foregroundStyle(.wText2)
-                }
-            }
-        }
-        .disabled(locked)
-        .tint(Palette.brand)
-        .padding(.vertical, 12)
+        Toggle(isOn: isOn) { SetupRow(symbol: symbol, color: color, title: title, detail: detail) }
+            .disabled(locked)
+            .tint(Palette.activity)
+            .padding(.vertical, 13)
     }
 
     private var bodyStep: some View {
-        stepLayout(title: "Body basics", subtitle: "Used for heart-rate zones, calories and strain. Rough numbers are fine.") {
-            VStack(spacing: 0) {
-                stepperRow("Born in", "\(birthYear)") { Stepper("", value: $birthYear, in: 1930...2015).labelsHidden() }
-                Divider().overlay(.wSeparator)
-                stepperRow("Height", tr("%lld cm", Int(heightCm))) { Stepper("", value: $heightCm, in: 120...230, step: 1).labelsHidden() }
-                Divider().overlay(.wSeparator)
-                stepperRow("Weight", tr("%lld kg", Int(weightKg))) { Stepper("", value: $weightKg, in: 35...220, step: 1).labelsHidden() }
-            }
-            .padding(.horizontal, Spacing.m)
-            .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        SetupPage(title: "Body basics", subtitle: "Used for heart-rate zones, calories and strain. Rough numbers are fine.") {
+            SetupRuler(title: "Born in", range: 1930...2015, value: birthYear) { birthYear = $0 }
+            SetupRuler(title: "Height", unit: "cm", range: 120...230, value: Int(heightCm.rounded())) { heightCm = Double($0) }
+            SetupRuler(title: "Weight", unit: "kg", range: 35...220, value: Int(weightKg.rounded())) { weightKg = Double($0) }
         }
     }
 
@@ -293,49 +245,38 @@ struct OnboardingView: View {
         }
     }
 
-    private var goalsStep: some View {
-        stepLayout(title: "Daily goals", subtitle: "Worked out from your body and activity. Adjust anything.") {
-            VStack(spacing: Spacing.s) {
-                VStack(spacing: 0) {
-                    HStack {
-                        Text("Activity").font(.w(.subheadline)).foregroundStyle(.wText)
-                        Spacer()
-                        Picker("Activity", selection: $activity) {
-                            ForEach(ActivityLevel.allCases) { Text(tr($0.title)).tag($0) }
-                        }
-                        .tint(Palette.textPrimary)
-                    }
-                    .padding(.vertical, 4)
-                    Divider().overlay(.wSeparator)
-                    HStack {
-                        Text("Goal").font(.w(.subheadline)).foregroundStyle(.wText)
-                        Spacer()
-                        Picker("Goal", selection: $weightGoal) {
-                            ForEach(WeightGoal.allCases) { Text(tr($0.title)).tag($0) }
-                        }
-                        .tint(Palette.textPrimary)
-                    }
-                    .padding(.vertical, 4)
-                    Text(tr(weightGoal.detail))
-                        .font(.w(.footnote)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, 8)
-                }
-                .padding(.horizontal, Spacing.m)
-                .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+    /// "Light (1-3 workouts a week)" is "Light" on its button; the rest shows under the row.
+    private func short(_ level: ActivityLevel) -> String {
+        if level == .sedentary { return tr("Sitting") }
+        let full = tr(level.title)
+        return full.split(separator: "(").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? full
+    }
 
-                VStack(spacing: 0) {
-                    stepperRow("Calories", Fmt.kcal(kcalGoal)) { Stepper("", value: $kcalGoal, in: 1200...4500, step: 50).labelsHidden() }
-                    Divider().overlay(.wSeparator)
-                    stepperRow("Protein", Fmt.grams(proteinGoal)) { Stepper("", value: $proteinGoal, in: 40...300, step: 5).labelsHidden() }
-                    Divider().overlay(.wSeparator)
-                    stepperRow("Water", Fmt.water(waterGoal)) { Stepper("", value: $waterGoal, in: 1000...5000, step: 250).labelsHidden() }
-                }
-                .padding(.horizontal, Spacing.m)
-                .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                Text("Resting energy \(Int(target.restingKcal)) kcal (Mifflin-St Jeor), maintenance \(Int(target.maintenanceKcal)) kcal.")
-                    .font(.w(.caption)).foregroundStyle(.wText3)
+    private var goalsStep: some View {
+        SetupPage(title: "Daily goals", subtitle: "Worked out from your body and activity. Adjust anything.") {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: tr("Activity")).homeCaps(12)
+                SetupChoices(options: ActivityLevel.allCases, selected: activity, perRow: 5, title: short) { activity = $0 }
+                    .padding(.top, 11)
+                Text(verbatim: tr(activity.title)).font(.w(13)).foregroundStyle(.wText2).padding(.top, 8)
+                Text(verbatim: tr("Goal")).homeCaps(12).padding(.top, 16)
+                SetupChoices(options: WeightGoal.allCases, selected: weightGoal, perRow: 3, title: { tr($0.title) }) { weightGoal = $0 }
+                    .padding(.top, 11)
+                Text(verbatim: tr(weightGoal.detail)).font(.w(13)).foregroundStyle(.wText2)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
+            .setupCard()
+            SetupGoal(symbol: "flame", title: "Calories", value: Fmt.kcal(kcalGoal), canLower: kcalGoal > 1200, canRaise: kcalGoal < 4500) {
+                kcalGoal = min(4500, max(1200, kcalGoal + Double($0) * 50))
+            }
+            SetupGoal(symbol: "fork.knife", title: "Protein", value: Fmt.grams(proteinGoal), canLower: proteinGoal > 40, canRaise: proteinGoal < 300) {
+                proteinGoal = min(300, max(40, proteinGoal + Double($0) * 5))
+            }
+            SetupGoal(symbol: "drop", title: "Water", value: Fmt.water(waterGoal), canLower: waterGoal > 1000, canRaise: waterGoal < 5000) {
+                waterGoal = min(5000, max(1000, waterGoal + Double($0) * 250))
+            }
+            Text("Resting energy \(Int(target.restingKcal)) kcal (Mifflin-St Jeor), maintenance \(Int(target.maintenanceKcal)) kcal.")
+                .setupNote()
         }
         .onAppear {
             // Once: coming Back to this step must not wipe the person's edits.
@@ -347,253 +288,84 @@ struct OnboardingView: View {
     }
 
     private var healthStep: some View {
-        stepLayout(title: "Apple Health", subtitle: "Optional. Save what you log to Health, and fill in your weight and height from it.") {
-            VStack(spacing: Spacing.m) {
-                ZStack {
-                    Circle().fill(CategoryGradient.diagonal(CategoryGradient.sleep)).frame(width: 96, height: 96)
-                    Image(systemName: "heart.fill").font(.w(42, .semibold)).foregroundStyle(.white)
-                        .symbolEffect(.bounce, value: healthSync)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
-                Button {
-                    healthNote = nil
-                    healthBusy = true
-                    Task {
-                        defer { healthBusy = false }
-                        if await HealthSync.requestAccess(), HealthSync.writeAuthorized {
-                            healthSync = true
-                            let body = await HealthSync.latestBody()
-                            if let w = body.weightKg { weightKg = w.rounded() }
-                            if let h = body.heightCm { heightCm = h.rounded() }
-                            healthNote = body.weightKg == nil && body.heightCm == nil
-                                ? "Connected. No weight or height in Health yet, so you'll enter them next."
-                                : "Connected. Weight and height filled in from Health."
-                        } else {
-                            healthSync = false
-                            healthNote = HealthSync.lastProblem ?? "Apple Health didn't allow access. You can try again later in Settings."
-                        }
-                    }
-                } label: {
-                    HStack(spacing: Spacing.xs) {
-                        if healthBusy { ProgressView() }
-                        Label(tr(healthBusy ? "Asking Apple Health…" : healthSync ? "Connected to Apple Health" : "Connect Apple Health"),
-                              systemImage: healthSync ? "checkmark" : "heart.text.square")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wSecondary)
-                .disabled(healthSync || healthBusy)
-                if let healthNote {
-                    Text(tr(healthNote)).font(.w(.footnote)).foregroundStyle(.wText2).multilineTextAlignment(.center)
-                }
-                Text("Water, caffeine and meal calories and macros go to Health as you log them.")
-                    .font(.w(.caption)).foregroundStyle(.wText3).multilineTextAlignment(.center)
+        SetupPage(title: "Apple Health", subtitle: "Optional. Save what you log to Health, and fill in your weight and height from it.") {
+            VStack(spacing: 0) {
+                healthRow("heart.text.square", "Height and weight", "Filled in on the next page", "From Health")
+                Divider().overlay(.wSeparator)
+                healthRow("drop", "Water and caffeine", "As you log them", "To Health")
+                Divider().overlay(.wSeparator)
+                healthRow("fork.knife", "Meals", "Calories and macros", "To Health")
             }
+            .setupCard(16, 4)
+            Button {
+                healthNote = nil
+                healthBusy = true
+                Task {
+                    defer { healthBusy = false }
+                    if await HealthSync.requestAccess(), HealthSync.writeAuthorized {
+                        healthSync = true
+                        let body = await HealthSync.latestBody()
+                        if let w = body.weightKg { weightKg = w.rounded() }
+                        if let h = body.heightCm { heightCm = h.rounded() }
+                        healthNote = body.weightKg == nil && body.heightCm == nil
+                            ? "Connected. No weight or height in Health yet, so you'll enter them next."
+                            : "Connected. Weight and height filled in from Health."
+                    } else {
+                        healthSync = false
+                        healthNote = HealthSync.lastProblem ?? "Apple Health didn't allow access. You can try again later in Settings."
+                    }
+                }
+            } label: {
+                HStack(spacing: Spacing.xs) {
+                    if healthBusy { ProgressView() } else if healthSync { Image(systemName: "checkmark") }
+                    Text(verbatim: tr(healthBusy ? "Asking Apple Health…" : healthSync ? "Connected to Apple Health" : "Connect Apple Health"))
+                }
+            }
+            .buttonStyle(SetupButtonStyle(filled: false, height: 46))
+            .disabled(healthSync || healthBusy)
+            if let healthNote { Text(verbatim: tr(healthNote)).setupNote() }
         }
+    }
+
+    private func healthRow(_ symbol: String, _ title: String, _ detail: String, _ way: String) -> some View {
+        HStack(spacing: 8) {
+            SetupRow(symbol: symbol, title: title, detail: detail)
+            Text(verbatim: tr(way)).font(.w(13)).foregroundStyle(.wText2)
+        }
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 
     private var aiStep: some View {
-        ScrollView {
-            stepLayout(title: "Your AI", subtitle: "Optional. Connect your own Claude, ChatGPT or Gemini to switch on Coach and meal logging by photo or text. You can do this later in Settings.") {
-                AIConnectPanel()
-                    .padding(Spacing.m)
-                    .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            }
+        SetupPage(title: "Your AI", subtitle: "Optional. Connect your own Claude, ChatGPT or Gemini to switch on Coach and meal logging by photo or text. You can do this later in Settings.") {
+            AIConnectPanel(setup: true)
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private func stepperRow<S: View>(_ title: String, _ value: String, @ViewBuilder stepper: () -> S) -> some View {
-        HStack {
-            Text(tr(title)).font(.w(.subheadline)).foregroundStyle(.wText)
-            Spacer()
-            Text(value.displayDigits).font(.w(.subheadline, .semibold)).monospacedDigit().foregroundStyle(.wText)
-                .contentTransition(.numericText())
-            stepper()
-        }
-        .padding(.vertical, 10)
     }
 
     private var whoopStep: some View {
-        ScrollView {
-            stepLayout(title: "Coming from Whoop?", subtitle: "Optional. Import your Whoop history so recovery has a baseline from day one. You can do this later in Settings.") {
-                WhoopImportPanel()
-                    .padding(Spacing.m)
-                    .background(.wSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            }
+        SetupPage(title: "Coming from Whoop?", subtitle: "Optional. Import your Whoop history so recovery has a baseline from day one. You can do this later in Settings.") {
+            WhoopImportPanel(setup: true)
         }
-        .scrollIndicators(.hidden)
     }
 
     private var doneStep: some View {
-        VStack(spacing: Spacing.l) {
-            Spacer()
-            ZStack {
-                Circle().fill(CategoryGradient.diagonal(CategoryGradient.recovery)).frame(width: 96, height: 96)
-                Image(systemName: "checkmark").font(.w(40, .bold)).foregroundStyle(.white)
-                    .symbolEffect(.bounce, value: step == .done)
-            }
-            .accessibilityHidden(true)
-            Text("You're set").font(.w(.largeTitle, .bold)).foregroundStyle(.wText)
+        VStack(spacing: 0) {
+            SetupWordmark().padding(.top, 36)
+            SetupRings(sleep: nil, recovery: nil, strain: nil)
+                .padding(.top, 24)
+                .padding(.horizontal, Spacing.gutter)
+            Text("You're set").font(.w(32, .semibold)).foregroundStyle(.wText)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 84)
             Text("Wear the band tonight. Your first recovery score comes tomorrow morning.")
-                .font(.w(.headline)).foregroundStyle(.wText2)
+                .font(.w(15)).lineSpacing(3).foregroundStyle(.wText2)
                 .multilineTextAlignment(.center)
-            Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 7)
+                .padding(.horizontal, 46)
+            Spacer(minLength: 0)
         }
         .sensoryFeedback(.success, trigger: step == .done)
-    }
-
-    private func stepLayout<C: View>(title: String, subtitle: String, @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.l) {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(tr(title)).font(.w(.largeTitle, .bold)).foregroundStyle(.wText).accessibilityAddTraits(.isHeader)
-                Text(tr(subtitle)).font(.w(.subheadline)).foregroundStyle(.wText2).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, Spacing.xl)
-            content()
-            Spacer()
-        }
-    }
-}
-
-// MARK: - Animations
-
-/// Welcome: the waw draws itself, moves up, then وتين in El Messiri Bold is
-/// revealed by an ink wipe from right to left, the way Arabic is written.
-struct WelcomeLockup: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
-    @State private var lifted = false
-    @State private var ink: CGFloat = 0
-    @State private var latin = false
-    @State private var tagline = false
-
-    private var gradient: LinearGradient {
-        scheme == .dark
-            ? LinearGradient(colors: [Color(hex: 0xA98BFF), Color(hex: 0x7C7CFF), Color(hex: 0x4A9BFF)], startPoint: .leading, endPoint: .trailing)
-            : LinearGradient(colors: [Color(hex: 0x7C5CFF), Color(hex: 0x3D6BEF)], startPoint: .leading, endPoint: .trailing)
-    }
-
-    var body: some View {
-        VStack(spacing: Spacing.m) {
-            DrawnMark(size: 104)
-                .offset(y: lifted ? 0 : 70)
-            VStack(spacing: Spacing.s) {
-                Text("وتين")
-                    .font(.custom("ElMessiri-Bold", size: 64, relativeTo: .largeTitle))
-                    .foregroundStyle(gradient)
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .mask { InkWipe(progress: ink) }
-                    .accessibilityLabel(tr("Wateen"))
-                Text("WATEEN")
-                    .font(.w(13, .semibold))
-                    .tracking(13 * 0.32)
-                    .foregroundStyle(.wText2)
-                    .opacity(latin ? 1 : 0)
-                    .offset(y: latin ? 0 : 8)
-                    .accessibilityHidden(true)
-                Text("Understand your body. Own your day.")
-                    .font(.w(.headline)).foregroundStyle(.wText2)
-                    .multilineTextAlignment(.center)
-                    .opacity(tagline ? 1 : 0)
-                    .offset(y: tagline ? 0 : 8)
-                    .padding(.top, Spacing.xs)
-            }
-            .opacity(lifted ? 1 : 0)
-        }
-        .onAppear {
-            if reduceMotion { lifted = true; ink = 1; latin = true; tagline = true; return }
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.9).delay(1.5)) { lifted = true }
-            withAnimation(.timingCurve(0.45, 0, 0.25, 1, duration: 1.5).delay(1.8)) { ink = 1 }
-            withAnimation(.easeOut(duration: 0.6).delay(3.2)) { latin = true }
-            withAnimation(.easeOut(duration: 0.6).delay(3.32)) { tagline = true }
-        }
-    }
-}
-
-/// Mask strip [clear | 10 % soft edge | black] sliding left, so ink appears
-/// from the right edge and runs leftwards.
-private struct InkWipe: View, Animatable {
-    var progress: CGFloat
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            HStack(spacing: 0) {
-                Color.clear.frame(width: w)
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: w * 0.1)
-                Color.black.frame(width: w)
-            }
-            .offset(x: -w * 1.1 * progress)
-        }
-    }
-}
-
-/// The waw mark drawing itself, then breathing softly.
-struct DrawnMark: View {
-    var size: CGFloat = 120
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drawn: CGFloat = 0
-    @State private var breathe = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [CategoryGradient.ai[1].opacity(0.45), .clear], center: .center, startRadius: 0, endRadius: size))
-                .frame(width: size * 2, height: size * 2)
-                .scaleEffect(breathe ? 1.08 : 0.92)
-                .opacity(drawn)
-            WateenMark()
-                .trim(from: 0, to: drawn)
-                .stroke(CategoryGradient.diagonal(CategoryGradient.ai), style: StrokeStyle(lineWidth: size / 10, lineCap: .round))
-                .frame(width: size, height: size)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
-        .onAppear {
-            if reduceMotion { drawn = 1; return }
-            withAnimation(.easeInOut(duration: 1.4)) { drawn = 1 }
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(1.4)) { breathe = true }
-        }
-    }
-}
-
-/// Rings rippling out from the band while it searches.
-struct PairingPulse: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            ForEach(0..<3, id: \.self) { i in
-                Circle()
-                    .stroke(CategoryGradient.diagonal(CategoryGradient.activity), lineWidth: 2)
-                    .scaleEffect(animate ? 1.6 : 0.6)
-                    .opacity(animate ? 0 : 0.8)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 2.4).repeatForever(autoreverses: false).delay(Double(i) * 0.8), value: animate)
-            }
-            .frame(width: 120, height: 120)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.wSurface)
-                .frame(width: 70, height: 96)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Palette.raised)
-                        .frame(width: 44, height: 60)
-                }
-                .overlay {
-                    Image(systemName: "dot.radiowaves.right").foregroundStyle(Palette.activity)
-                }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel("Looking for your band")
-        .onAppear { animate = true }
     }
 }
 
@@ -616,17 +388,17 @@ struct DigitChoice: View {
                             // Verbatim: the sample shows its own digits whatever is chosen.
                             Text(verbatim: d.sample)
                                 .font(.w(.subheadline, .semibold)).monospacedDigit()
-                                .foregroundStyle(current == d ? Palette.onInk : Palette.textSecondary)
+                                .foregroundStyle(current == d ? Palette.textPrimary : Palette.textSecondary)
                                 .frame(minWidth: 72, minHeight: 36)
-                                .background(current == d ? Palette.ink : .clear, in: Capsule())
+                                .background(current == d ? SetupLook.chosen : .clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(tr(d == .arabic ? "Arabic digits" : "Western digits"))
                         .accessibilityAddTraits(current == d ? .isSelected : [])
                     }
                 }
-                .padding(4)
-                .background(Palette.track, in: Capsule())
+                .padding(3)
+                .background(SetupLook.well, in: Capsule())
             }
             .accessibilityElement(children: .contain)
             .transition(.opacity.combined(with: .move(edge: .top)))
@@ -634,7 +406,7 @@ struct DigitChoice: View {
     }
 }
 
-/// First thing in setup: English or Saudi Arabic. Switches the app at once.
+/// First thing in setup: English or Arabic. Switches the app at once.
 struct LanguageChoice: View {
     @AppStorage(AppLanguage.key) private var raw = ""
 
@@ -647,16 +419,16 @@ struct LanguageChoice: View {
                 } label: {
                     Text(verbatim: lang.nativeName)
                         .font(.w(.subheadline, .semibold))
-                        .foregroundStyle(current == lang ? Palette.onInk : Palette.textSecondary)
-                        .frame(minWidth: 96, minHeight: 40)
-                        .background(current == lang ? Palette.ink : .clear, in: Capsule())
+                        .foregroundStyle(current == lang ? Palette.textPrimary : Palette.textSecondary)
+                        .frame(minWidth: 96, minHeight: 36)
+                        .background(current == lang ? SetupLook.chosen : .clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(current == lang ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Palette.track, in: Capsule())
+        .padding(3)
+        .background(SetupLook.well, in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Language")
     }

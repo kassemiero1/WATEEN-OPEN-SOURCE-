@@ -152,7 +152,7 @@ struct ActivityTypePicker: View {
                         .autocorrectionDisabled()
                 }
                 .padding(.horizontal, 18).frame(minHeight: 54)
-                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(wWellFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.textPrimary.opacity(0.12), lineWidth: 1))
 
                 HStack(spacing: 30) {

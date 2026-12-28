@@ -1,3 +1,5 @@
+// Pictures for the Read more articles. (The introductions draw themselves now: IntroScenes.swift, preview.js.)
+// Only pictures an article names are kept; delete the rest after a run.
 // Draws scenes.js into Assets.xcassets/IntroArt (JPEG) with the container's Chromium.
 // node render.js [outDir]   A little grain is added so dark gradients don't band.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');

@@ -17,7 +17,7 @@ public struct FoodItem: Hashable, Sendable, Identifiable, Codable {
     public var fat: Double
     public var barcode: String?
     public var brand: String?
-    /// The serving in Arabic ("صحن (400 غ)"), for built-in foods.
+    /// The serving in Arabic ("طبق (400 غ)"), for built-in foods.
     public var arabicServing: String?
     /// Caffeine in mg per serving, for coffees, teas, colas and energy drinks.
     public var caffeine: Double?

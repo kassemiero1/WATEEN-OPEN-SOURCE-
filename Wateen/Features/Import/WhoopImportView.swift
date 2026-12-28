@@ -26,6 +26,8 @@ enum WhoopImporter {
 
 struct WhoopImportPanel: View {
     var compact = false
+    /// Setup shows the same panel in its own look, the button under the card.
+    var setup = false
     @State private var picking = false
     @State private var working = false
     @State private var result: WhoopImport? = BandStore.shared.savedImport()
@@ -34,26 +36,23 @@ struct WhoopImportPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            if let result {
+            if setup {
+                Group {
+                    if let result { setupSummary(result) } else { steps }
+                }
+                .setupCard()
+            } else if let result {
                 summary(result)
             } else if !compact {
                 steps
             }
 
-            Button {
-                error = nil
-                picking = true
-            } label: {
-                HStack(spacing: Spacing.xs) {
-                    if working { ProgressView() }
-                    Label(tr(working ? "Reading your export…" : result == nil ? "Choose the Whoop export" : "Import a newer export"),
-                          systemImage: "square.and.arrow.down")
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.wSecondary)
             // An import made in demo mode would land in the demo store and be deleted with it.
-            .disabled(working || DemoMode.isOn)
+            if setup {
+                pickButton.buttonStyle(SetupButtonStyle(filled: false, height: 46)).disabled(working || DemoMode.isOn)
+            } else {
+                pickButton.buttonStyle(.wSecondary).disabled(working || DemoMode.isOn)
+            }
             if DemoMode.isOn {
                 Text("Turn off Demo mode in Settings to import your own.").font(.w(.footnote)).foregroundStyle(.wText2)
             }
@@ -101,6 +100,51 @@ struct WhoopImportPanel: View {
         } message: { Text("Nights measured by your band stay.") }
     }
 
+    private var pickButton: some View {
+        Button {
+            error = nil
+            picking = true
+        } label: {
+            HStack(spacing: Spacing.xs) {
+                if working { ProgressView() }
+                Label(tr(working ? "Reading your export…" : result == nil ? "Choose the Whoop export" : "Import a newer export"),
+                      systemImage: "square.and.arrow.down")
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The import at a glance: three counts, then what they're used for.
+    private func setupSummary(_ r: WhoopImport) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(verbatim: tr("Whoop data imported")).homeCaps(12)
+                Spacer()
+                Image(systemName: "checkmark").font(.w(14, .bold)).foregroundStyle(Palette.recovery).accessibilityHidden(true)
+            }
+            HStack {
+                count(r.days.count, "Days"); count(r.nights.count, "Nights"); count(r.workouts.count, "Workouts")
+            }
+            Text(verbatim: tr(baselineNote(r))).font(.w(13)).foregroundStyle(.wText2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func count(_ n: Int, _ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: String(n).displayDigits).font(.wNum(34, .bold)).monospacedDigit().foregroundStyle(.wText)
+            Text(verbatim: tr(title)).font(.w(13)).foregroundStyle(.wText2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func baselineNote(_ r: WhoopImport) -> String {
+        r.nights.filter { $0.rmssd != nil && $0.restingHR != nil }.count >= 3
+            ? "Your recent nights set your starting baseline, so recovery works from your first night with the band."
+            : "Not enough nights with HRV and resting heart rate to set a baseline yet."
+    }
+
     private var steps: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             step(1, "In the Whoop app, find Data Export in the app settings and request your data.")
@@ -126,9 +170,7 @@ struct WhoopImportPanel: View {
                 Text(tr("%lld days from %@ to %@, %lld nights and %lld workouts.", r.days.count, a.wDate, b.wDate, nights.count, r.workouts.count))
                     .font(.w(.footnote)).foregroundStyle(.wText2)
             }
-            Text(tr(nights.filter { $0.rmssd != nil && $0.restingHR != nil }.count >= 3
-                 ? "Your recent nights set your starting baseline, so recovery works from your first night with the band."
-                 : "Not enough nights with HRV and resting heart rate to set a baseline yet."))
+            Text(tr(baselineNote(r)))
                 .font(.w(.footnote)).foregroundStyle(.wText2)
                 .fixedSize(horizontal: false, vertical: true)
         }

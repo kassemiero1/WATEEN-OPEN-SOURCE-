@@ -44,7 +44,9 @@ public struct SleepNight: Sendable, Equatable, Codable {
     public let minutes: [SleepStage: Double]
     public let rmssd: Double?            // over deep + light epochs (log-mean of 5-min stretches)
     public let restingHR: Double?        // median HR while asleep (see analyze)
-    public let skinTemp: Double?
+    /// The middle value of the night (see SleepAnalyzer.skinTemp).
+    public var skinTemp: Double?
+    public var skinTempMean: Double?
     /// Breaths per minute while asleep, from breathing's rhythm in the R-R
     /// intervals (see SleepAnalyzer.respiratoryRate). nil in older files.
     public var respiratoryRate: Double?
@@ -72,13 +74,13 @@ public struct SleepNight: Sendable, Equatable, Codable {
                 latencyMinutes: Double, wakeups: Int, minutes: [SleepStage: Double], rmssd: Double?,
                 restingHR: Double?, skinTemp: Double?, source: String? = nil, liveOnly: Bool? = nil,
                 coverage: Double? = nil, hrvCoverage: Double? = nil, respiratoryRate: Double? = nil,
-                effortHR: Double? = nil) {
+                effortHR: Double? = nil, skinTempMean: Double? = nil) {
         self.inBed = inBed; self.outOfBed = outOfBed; self.stages = stages; self.asleepMinutes = asleepMinutes
         self.efficiency = efficiency; self.latencyMinutes = latencyMinutes; self.wakeups = wakeups
         self.minutes = minutes; self.rmssd = rmssd; self.restingHR = restingHR; self.skinTemp = skinTemp
         self.source = source; self.liveOnly = liveOnly
         self.coverage = coverage; self.hrvCoverage = hrvCoverage; self.respiratoryRate = respiratoryRate
-        self.effortHR = effortHR
+        self.effortHR = effortHR; self.skinTempMean = skinTempMean
     }
 }
 
@@ -147,10 +149,15 @@ public enum SleepAnalyzer {
             let r = s..<(lastSleepy + 1)
             if best == nil || r.count > best!.count { best = r }
         }
-        guard let period = best, Double(period.count) / 120 >= minHours else { return nil }
+        guard var period = best, Double(period.count) / 120 >= minHours else { return nil }
+        // A night's first sleep, cut off from the rest by a short wake-up, belongs to it. Not from
+        // heart rate alone: a quiet evening reads as sleep there.
+        let early = minHours >= 3 && !liveOnly ? firstSleep(e, before: period.lowerBound).map { period.lowerBound - $0 } ?? 0 : 0
+        period = (period.lowerBound - early)..<period.upperBound
         var night = Array(e[period])
 
         let nightHR = night.compactMap(\.bpm)
+        let earlyMedian = Stats.percentile(night.prefix(early).compactMap(\.bpm), 50)
         let p30 = Stats.percentile(nightHR, 30) ?? medianHR
         let nightMedian = Stats.percentile(nightHR, 50) ?? medianHR
         let epochRMSSD = night.map { HRV.rmssd($0.rr) }
@@ -182,7 +189,8 @@ public enum SleepAnalyzer {
         var stages: [SleepStage] = night.indices.map { i in
             let x = night[i]
             let hr = x.bpm ?? nightMedian
-            if !(still(x) || bridges(x)) || hr > nightMedian + 10 { return .awake }
+            let usual = i < early ? earlyMedian ?? nightMedian : nightMedian
+            if !(still(x) || bridges(x)) || hr > usual + 10 { return .awake }
             // Rolling 5-minute HR swing.
             let lo = max(0, i - 5), hi = min(night.count - 1, i + 5)
             let window = night[lo...hi].compactMap(\.bpm)
@@ -285,9 +293,39 @@ public enum SleepAnalyzer {
                           stages: shown, asleepMinutes: Double(asleep) / epochsPerMinute,
                           efficiency: Double(asleep) / Double(stages.count),
                           latencyMinutes: Double(onset) / epochsPerMinute, wakeups: wakeups, minutes: mins,
-                          rmssd: nightRMSSD, restingHR: lowest, skinTemp: Stats.mean(temps), liveOnly: liveOnly ? true : nil,
+                          rmssd: nightRMSSD, restingHR: lowest, skinTemp: skinTemp(night), liveOnly: liveOnly ? true : nil,
                           coverage: min(1, covered), hrvCoverage: rrShare,
-                          respiratoryRate: respiratoryRate(night, stages: stages))
+                          respiratoryRate: respiratoryRate(night, stages: stages), skinTempMean: Stats.mean(temps))
+    }
+
+    /// Where the sleep just before `i` began: The heart rate is higher in the first hours, so against the whole night's
+    static func firstSleep(_ e: [Epoch], before i: Int) -> Int? {
+        let from = max(0, i - 480)
+        guard i - from >= 90, let n = analyze(Array(e[from..<i]), minHours: 0.5), n.asleepMinutes >= 45,
+              e[i].start.timeIntervalSince(n.outOfBed) <= 20 * 60,
+              i - (e[from..<i].firstIndex { $0.start >= n.outOfBed } ?? i) <= 40 else { return nil }
+        return e[from..<i].firstIndex { $0.start >= n.inBed }
+    }
+
+    /// A saved night whose first sleep was cut off (see firstSleep), whole again from its records
+    /// (`epochs` from 5 hours before it). nil when nothing was cut off.
+    public static func rejoined(_ n: SleepNight, epochs: [Epoch]) -> SleepNight? {
+        guard !n.isImported, let whole = analyze(epochs), whole.inBed <= n.inBed.addingTimeInterval(-45 * 60),
+              abs(whole.outOfBed.timeIntervalSince(n.outOfBed)) <= 10 * 60, whole.asleepMinutes > n.asleepMinutes else { return nil }
+        return whole
+    }
+
+    /// WHOOP's skin temperature: the middle value of the night.
+    public static func skinTemp(_ night: [Epoch]) -> Double? { Stats.percentile(night.compactMap(\.skinTemp), 50) }
+
+    /// A night saved with the average, moved to the middle value from its own records. nil when
+    /// it is already done, isn't the band's, or less than half of its records are there.
+    public static func middleSkinTemp(of n: SleepNight, epochs: [Epoch]) -> SleepNight? {
+        guard !n.isImported, n.skinTempMean == nil, let mean = n.skinTemp else { return nil }
+        let night = epochs.filter { $0.start >= n.inBed && $0.start < n.outOfBed && $0.skinTemp != nil }
+        guard Double(night.count) >= n.outOfBed.timeIntervalSince(n.inBed) / Epoch.length / 2, let middle = skinTemp(night) else { return nil }
+        var m = n; m.skinTemp = middle; m.skinTempMean = mean
+        return m
     }
 
     /// The minutes of each stage follow the shares below; the

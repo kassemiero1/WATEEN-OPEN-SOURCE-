@@ -20,8 +20,8 @@ final class ButtonCrawlTests: XCTestCase {
     }
 
     static let destructive = ["Delete", "Erase", "Reset", "Remove", "Forget", "Unpair", "Sign out", "Disconnect",
-                              "Clear", "حذف", "احذف", "امسح", "مسح", "إعادة ضبط", "إزالة", "شيل", "افصل", "فصل", "نسيان", "انسَ"]
-    static let closeWords = ["Cancel", "Done", "Close", "Not now", "OK", "Back", "إلغاء", "تم", "إغلاق", "مو الحين", "حسناً", "رجوع"]
+                              "Clear", "حذف", "احذف", "امسح", "مسح", "إعادة ضبط", "إزالة", "شيل", "افصل", "فصل", "قطع", "نسيان", "انسَ"]
+    static let closeWords = ["Cancel", "Done", "Close", "Not now", "OK", "Back", "إلغاء", "تم", "إغلاق", "ليس الآن", "حسنًا", "رجوع"]
 
     var lang = "ar"
     var outDir: URL {

@@ -18,13 +18,13 @@ func put(_ payload: inout [UInt8], at o: Int, _ bytes: [UInt8]) {
     for (i, b) in bytes.enumerated() { payload[o - 10 + i] = b }
 }
 
-func r18(unix: UInt32, hr: UInt8, rr: [UInt16] = [], tempCenti: UInt16 = 3350, motion: UInt8 = 2) -> [UInt8] {
+func r18(unix: UInt32, hr: UInt8, rr: [UInt16] = [], tempCenti: UInt16 = 3350, motion: UInt8 = 2, oxygen: UInt8 = 0) -> [UInt8] {
     var p = [UInt8](repeating: 0, count: 120)
     put(&p, at: 15, unix.littleEndianBytes)
     put(&p, at: 22, [hr, UInt8(rr.count)])
     for (i, v) in rr.enumerated() { put(&p, at: 24 + 2 * i, v.littleEndianBytes) }
     put(&p, at: 73, tempCenti.littleEndianBytes)
-    put(&p, at: 81, [motion << 4])
+    put(&p, at: 81, [motion << 4, oxygen])
     return testFrame(type: 47, seq: 18, payload: p)
 }
 
@@ -232,6 +232,32 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertGreaterThan(night.efficiency, 0.9)
     }
 
+    /// Skin temperature is the night's middle value; a night saved with the average moves to it once.
+    func testSkinTempIsTheMiddleValue() throws {
+        // A quarter of the night with the blanket off, 4 degrees colder.
+        let night = try XCTUnwrap(SleepAnalyzer.analyze(syntheticDay(start: start)))
+        var epochs: [Epoch] = []
+        let count = Int(night.outOfBed.timeIntervalSince(night.inBed) / Epoch.length)
+        for i in 0..<count {
+            epochs.append(Epoch(start: night.inBed.addingTimeInterval(Double(i) * Epoch.length), bpm: 56, rr: [], movement: 0, steps: 0,
+                                skinTemp: i % 4 == 0 ? 30 : 34, motion: .sleep))
+        }
+        XCTAssertEqual(SleepAnalyzer.skinTemp(epochs), 34)
+        var old = night; old.skinTemp = 33; old.skinTempMean = nil
+        let moved = try XCTUnwrap(SleepAnalyzer.middleSkinTemp(of: old, epochs: epochs))
+        XCTAssertEqual(moved.skinTemp, 34); XCTAssertEqual(moved.skinTempMean, 33)
+        var same = moved; same.skinTemp = old.skinTemp; same.skinTempMean = nil
+        XCTAssertEqual(same, old)
+        XCTAssertNil(SleepAnalyzer.middleSkinTemp(of: moved, epochs: epochs))
+        XCTAssertNil(SleepAnalyzer.middleSkinTemp(of: old, epochs: Array(epochs.prefix(count / 3))))
+        var whoop = old; whoop.source = "whoop"
+        XCTAssertNil(SleepAnalyzer.middleSkinTemp(of: whoop, epochs: epochs))
+        // Files from before have no average in them.
+        let file = try JSONEncoder().encode(old)
+        XCTAssertFalse(String(decoding: file, as: UTF8.self).contains("skinTempMean"))
+        XCTAssertEqual(try JSONDecoder().decode(SleepNight.self, from: file), old)
+    }
+
     /// Breathing read from R-R: a heart rate swinging 15 times a minute is 15 breaths
     /// (before the shift onto Whoop's scale).
     func testRespiratoryRate() throws {
@@ -311,13 +337,13 @@ final class AnalyticsTests: XCTestCase {
         let run = (0..<120).map { Epoch(start: start.addingTimeInterval(Double($0) * 30), bpm: 160, rr: [], movement: 0.5, steps: 5, skinTemp: nil, motion: .wake) }
         let s = StrainScore(epochs: run, restingHR: 55, age: 30, female: false)
         // Points on the standard curve.
-        XCTAssertEqual(StrainScore.fromTrimp(200), 13.1, accuracy: 0.05)
-        XCTAssertEqual(StrainScore.fromTrimp(29.4), 7.4, accuracy: 0.1)
+        XCTAssertEqual(StrainScore.fromLoad(200), 13.5, accuracy: 0.05)
+        XCTAssertEqual(StrainScore.fromLoad(30), 6.6, accuracy: 0.05)
         // Sitting at a fifth of reserve all day adds nothing.
         let sitting = (0..<2880).map { Epoch(start: start.addingTimeInterval(Double($0) * 30), bpm: 81, rr: [], movement: 0, steps: 0, skinTemp: nil, motion: .still) }
         XCTAssertEqual(StrainScore(epochs: sitting, restingHR: 55, age: 30, female: false).strain, 0)
-        XCTAssertEqual(StrainScore.fromTrimp(10_000), 21)
-        XCTAssertEqual(StrainScore.fromTrimp(StrainScore.trimp(forStrain: 10)), 10, accuracy: 0.05)
+        XCTAssertEqual(StrainScore.fromLoad(10_000), 21)
+        XCTAssertEqual(StrainScore.fromLoad(StrainScore.load(forStrain: 10)), 10, accuracy: 0.05)
         // An hour at ~80 % of reserve on its own.
         XCTAssertGreaterThan(s.strain, 10)
         XCTAssertLessThan(s.strain, 14)
@@ -325,18 +351,49 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(s.zoneMinutes[2], 60, accuracy: 0.01)
     }
 
+    /// A night with a short wake-up after its first sleep, when the heart rate is still high: one night, not a nap and a night.
+    func splitNight(awake: Int) -> [Epoch] {
+        var out: [Epoch] = []
+        func add(_ n: Int, _ hr: Double, _ motion: MotionState, _ move: Double) {
+            for i in 0..<n {
+                let bpm = hr + (i % 2 == 0 ? 0.5 : -0.5), base = 60000 / bpm
+                out.append(Epoch(start: start.addingTimeInterval(Double(out.count) * 30), bpm: bpm, rr: (0..<30).map { base + ($0 % 2 == 0 ? 20 : -20) },
+                                 movement: move, steps: 0, skinTemp: 34, motion: motion))
+            }
+        }
+        add(240, 96, .wake, 0.2); add(170, 79, .sleep, 0.006); add(awake, 108, .wake, 0.5)
+        add(800, 63, .sleep, 0.006); add(100, 90, .wake, 0.2)
+        return out
+    }
+
+    func testAShortWakeUpDoesNotCutTheNight() throws {
+        let e = splitNight(awake: 14), slept = start.addingTimeInterval(240 * 30)
+        let whole = try XCTUnwrap(SleepAnalyzer.analyze(e))
+        XCTAssertEqual(whole.inBed.timeIntervalSince(slept), 0, accuracy: 300)
+        XCTAssertEqual(whole.asleepMinutes, 485, accuracy: 3)
+        // Up for 40 minutes: the first sleep stays on its own.
+        let apart = try XCTUnwrap(SleepAnalyzer.analyze(splitNight(awake: 80)))
+        XCTAssertEqual(apart.asleepMinutes, 400, accuracy: 3)
+        // A night saved cut in two is made whole from its records; a whole one is left alone.
+        let cut = SleepNight(inBed: whole.inBed.addingTimeInterval(92 * 60), outOfBed: whole.outOfBed, stages: [], asleepMinutes: 400,
+                             efficiency: 0.95, latencyMinutes: 5, wakeups: 1, minutes: [:], rmssd: 50, restingHR: 63, skinTemp: 34)
+        XCTAssertEqual(SleepAnalyzer.rejoined(cut, epochs: e)?.inBed, whole.inBed)
+        XCTAssertNil(SleepAnalyzer.rejoined(whole, epochs: e))
+    }
+
     func testSleepNeed() {
         XCTAssertEqual(SleepNeed.hours(base: 8, strain: nil, recentNights: []), 8)
         XCTAssertGreaterThan(SleepNeed.hours(base: 8, strain: 18, recentNights: []), 8)
         // The strain part grows faster the harder the day.
-        XCTAssertEqual(SleepNeed.strainHours(8) * 60, 7, accuracy: 0.6)
-        XCTAssertEqual(SleepNeed.strainHours(12) * 60, 19.1, accuracy: 0.6)
-        XCTAssertEqual(SleepNeed.strainHours(14) * 60, 31.4, accuracy: 0.8)
-        // A short night: 0.8 of what was missed is added, held at 2:07.
+        XCTAssertEqual(SleepNeed.strainHours(9) * 60, 9.3, accuracy: 0.1)
+        XCTAssertEqual(SleepNeed.strainHours(12) * 60, 20.2, accuracy: 0.1)
+        XCTAssertEqual(SleepNeed.strainHours(15) * 60, 36.8, accuracy: 0.1)
+        XCTAssertEqual(SleepNeed.strainHours(18) * 60, 59.9, accuracy: 0.1)
+        // 7:45 baseline after a very short night: half of what was missed is owed.
         let short = SleepNight(inBed: Date(timeIntervalSince1970: 0), outOfBed: Date(timeIntervalSince1970: 4 * 3600),
                                stages: [], asleepMinutes: 240, efficiency: 0.98, latencyMinutes: 0, wakeups: 0,
                                minutes: [:], rmssd: nil, restingHR: nil, skinTemp: nil)
-        XCTAssertEqual(SleepNeed.hours(base: 7.75, strain: nil, recentNights: [short]) * 60, 465 + 127, accuracy: 1)
+        XCTAssertEqual(SleepNeed.hours(base: 7.75, strain: nil, recentNights: [short]) * 60, 465 + 114.5, accuracy: 1)
     }
 }
 
@@ -358,6 +415,52 @@ final class RecordCodecTests: XCTestCase {
         XCTAssertNil(back[1].motion)
         let live = BandRecord(time: t, bpm: 57)
         XCTAssertEqual(RecordCodec.merge([a, live]).first?.bpm, 55)
+        XCTAssertEqual(RecordCodec.merge([live, a]).first?.bpm, 55)
+        // Two live ones: the later. Out of order comes back in order.
+        XCTAssertEqual(RecordCodec.merge([b, live, BandRecord(time: t, bpm: 58)]).map(\.bpm), [58, nil])
+        // Only the stretch asked for, both ends included.
+        let many = RecordCodec.encode((0..<10).map { BandRecord(time: t.addingTimeInterval(Double($0)), bpm: 60 + $0) })
+        XCTAssertEqual(RecordCodec.decode(many, from: 1_800_000_003, to: 1_800_000_005).map(\.bpm), [63, 64, 65])
+    }
+
+    /// The possible blood oxygen byte: kept when there is one, and a file without it still reads the same.
+    func testOxygenByteIsKept() {
+        var a = FrameAssembler()
+        let with = a.feed(r18(unix: 1_800_000_000, hr: 55, rr: [1100], oxygen: 96))[0]
+        let without = a.feed(r18(unix: 1_800_000_001, hr: 55))[0]
+        let records = [with, without].compactMap(HistoryDecoder.record)
+        XCTAssertEqual(records.map(\.oxygen), [96, nil])
+        XCTAssertEqual(RecordCodec.decode(RecordCodec.encode(records)), records.map { r in
+            var r = r; r.accel = r.accel.map { Double(Float($0)) }; return r
+        })
+        var plain = records[0]; plain.oxygen = nil
+        XCTAssertEqual(RecordCodec.encode([plain]).count + 1, RecordCodec.encode([records[0]]).count)
+        XCTAssertEqual(RecordCodec.decode(RecordCodec.encode([plain])).first?.oxygen, nil)
+
+        // Past nights, out of a raw log that also holds other frames and ends mid-entry.
+        let t = Date(timeIntervalSince1970: 1_800_000_100)
+        let log = RawLog.encode([RawLogEntry(time: t, channel: 0x37, bytes: [0x10, 60, 0, 4]), RawLogEntry(time: t, channel: 5, bytes: without.raw),
+                                 RawLogEntry(time: t, channel: 5, bytes: with.raw), RawLogEntry(time: t, channel: 5, bytes: with.raw)])
+        let found = OxygenLog.samples(inRawLog: log + log.prefix(40))
+        XCTAssertEqual(found, [OxygenLog.Sample](repeating: .init(unix: 1_800_000_000, motion: 2, value: 96), count: 2))
+        XCTAssertEqual([UInt8](OxygenLog.encode(found)), UInt32(1_800_000_000).littleEndianBytes + [2, 96])
+    }
+
+    /// Home opens on the last numbers: they come back as they were saved.
+    func testLastNumbersRoundTrip() throws {
+        func night(_ i: Int) -> SleepNight {
+            let bed = Date(timeIntervalSince1970: 1_800_000_000 + Double(i) * 86400)
+            return SleepNight(inBed: bed, outOfBed: bed.addingTimeInterval(8 * 3600), stages: [], asleepMinutes: 440, efficiency: 0.92,
+                              latencyMinutes: 8, wakeups: 2, minutes: [:], rmssd: 48 + Double(i), restingHR: 58 - Double(i) / 2, skinTemp: 33.1)
+        }
+        let base = Baseline(history: (0..<5).map(night))
+        let score = try XCTUnwrap(RecoveryScore(night: night(5), baseline: base, sleepNeedHours: 8))
+        XCTAssertEqual(try JSONDecoder().decode(RecoveryScore.self, from: JSONEncoder().encode(score)).drivers, score.drivers)
+        let again = try JSONDecoder().decode(Baseline.self, from: JSONEncoder().encode(base))
+        XCTAssertEqual(again.lnRMSSD?.mean, base.lnRMSSD?.mean)
+        XCTAssertEqual(again.restingHR?.sd, base.restingHR?.sd)
+        XCTAssertNil(again.respiratoryRate)
+        XCTAssertEqual(again.skinTemp, base.skinTemp)
     }
 }
 
@@ -388,9 +491,6 @@ final class WhoopImportTests: XCTestCase {
     static let zip = "UEsDBBQAAAAIAIgufF0Yw/4zoQEAACcDAAAmAAAAbXlfd2hvb3BfZGF0YS9waHlzaW9sb2dpY2FsX2N5Y2xlcy5jc3Ztj01vozAQQO/5Fb6sFLRTZJuPQG5tWqkrbS/Jrno2MKFWwSDjtGV//Y4hahPUA5L9sJ/f7MayQTY4ZR1zukXYTQBNdbn1y3+dQdhj2b2hHdlQdhbZDwKD06ZmL+gNVjlk66JvA3j8Am/KalXoRruRrdshgMOrNsxh27N1ic2gT8Tumq6rWPcx1mjIe69GdnBWaQMPBm09suJkDVZ0QzUBPKkP9rg/P3VLRarGL3BoEHvWmQEdPKtXPC9n3KM9drZVpjz395oqO5pprreTcpjOVidiujOUrU0AvwwrKGFBf+v6xbFvL9x7tj48H4Lln/3D0xLdvvvUBZybDfrJL0CFhbsCeDzqUqMpRxpqRiVNrQc3s5XkMr0R4oYLJqOt4FvO4ZNJz3ji2d8/u5888qs0hUTCRkAUhSnkaZiAkGEMMhYcBPE0g2urXFp5uk0ma5aBSEIJsRQQJwlIUuTkEylEMcSZvwW5hIyvvou6qIoFJBsfRlU5OUIBGX0kpKhkqr42RNdRkY+KJ7bJfRQVUF0c+TMUShZOWzlFxQnkdC5b/QdQSwMEFAAAAAAAiC58XYGba5ozAQAAMwEAABoAAABteV93aG9vcF9kYXRhL3dvcmtvdXRzLmNzdkN5Y2xlIHN0YXJ0IHRpbWUsQ3ljbGUgZW5kIHRpbWUsQ3ljbGUgdGltZXpvbmUsV29ya291dCBzdGFydCB0aW1lLFdvcmtvdXQgZW5kIHRpbWUsRHVyYXRpb24gKG1pbiksQWN0aXZpdHkgbmFtZSxBY3Rpdml0eSBTdHJhaW4sRW5lcmd5IGJ1cm5lZCAoY2FsKSxNYXggSFIgKGJwbSksQXZlcmFnZSBIUiAoYnBtKQoyMDI2LTExLTAxIDIzOjEwOjAwLDIwMjYtMTEtMDIgMjM6MDU6MDAsVVRDKzAzOjAwLDIwMjYtMTEtMDIgMTc6MDA6MDAsMjAyNi0xMS0wMiAxNzo0NTowMCw0NSwiUnVubmluZywgb3V0ZG9vciIsMTEuMiw1MjAsMTcxLDE0OApQSwMEFAAAAAAAiC58XQAAAAAAAAAAAAAAAA4AAABteV93aG9vcF9kYXRhL1BLAQIUAxQAAAAIAIgufF0Yw/4zoQEAACcDAAAmAAAAAAAAAAAAAACAAQAAAABteV93aG9vcF9kYXRhL3BoeXNpb2xvZ2ljYWxfY3ljbGVzLmNzdlBLAQIUAxQAAAAAAIgufF2Bm2uaMwEAADMBAAAaAAAAAAAAAAAAAACAAeUBAABteV93aG9vcF9kYXRhL3dvcmtvdXRzLmNzdlBLAQIUAxQAAAAAAIgufF0AAAAAAAAAAAAAAAAOAAAAAAAAAAAAEAD9QVADAABteV93aG9vcF9kYXRhL1BLBQYAAAAAAwADANgAAAB8AwAAAAA="
 
     func testZipAndParse() throws {
-        #if !canImport(Compression)
-        throw XCTSkip("Unzipping uses Apple's Compression; the Mac check runs this test")
-        #endif
         let data = try XCTUnwrap(Data(base64Encoded: Self.zip))
         let files = try ZipReader.files(in: data)
         XCTAssertEqual(files.count, 2)
