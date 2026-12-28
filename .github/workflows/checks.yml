@@ -17,7 +17,7 @@ concurrency:
 jobs:
   core:
     name: Calculation tests
-    runs-on: ubuntu-24.04
+    runs-on: macos-latest   # reading a zip needs Apple's Compression library
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
